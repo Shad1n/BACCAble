@@ -1,8 +1,8 @@
 # BACCAble – Contents and Development History
 
-**Current development version:** v3.9.4.2 (USB storage consistency)
-**Current verified release:** v3.9.4.2 VERIFIED (targeted USB storage tests)
-**Previous verified reference:** v3.9.4.1 VERIFIED
+**Current development version:** v3.9.5.0 FLAT IMMO (PREBUILD; proposed v3.9.5.1 after verification)
+**Current verified release:** v3.9.5.0 VERIFIED (Menu Restructure; 2026-12-20)
+**Previous verified reference:** v3.9.4.2 VERIFIED (USB Storage Consistency)
 **Upstream:** [Gaucho BACCAble](https://github.com/gaucho1978/BACCAble) and [Netzmark BACCAble](https://github.com/netzmark/BACCAble)  
 **Custom modifications:** `@Shadin` (own changes only; upstream attribution retained)
 
@@ -37,17 +37,21 @@ The following are historical decisions, not a complete inventory of either upstr
 
 - **DNA Memory** restores the selected driving mode, including Race transitions.
 - **Reverse Mute** uses Boolean Flash storage (`0` OFF, `1` ON); the `user_config.h` default follows the defined/commented `#define` convention.
-- Setup and Params Setup selections persist in Flash; unnecessary writes and inconsistent parameter handling were corrected.
+- Features setup and Parameters setup selections persist in Flash; unnecessary writes and inconsistent parameter handling were corrected.
 - **Smart Disable Start/Stop** acts once after the first engine start in a genuine ignition cycle. Subsequent manual Start/Stop choices are respected until the next ignition cycle.
 - Existing Netzmark Front Park Mute, ACC-related behavior, HU Text Restore and other previously accepted functions are retained.
 
 ### Menus, display and power
 
 - The 18/30 display paths, UDS parameter navigation and menu labels are retained and corrected where necessary.
-- Setup and Params Setup intentionally reach **Save&Exit** at both ends of ±10-page navigation.
+- Features setup and Parameters setup intentionally reach **Save&Exit** at both ends of ±10-page navigation.
 - The LED Controller menu appears only if LED support is compiled in; LED-disabled builds omit unused buffers.
 - The former RPM-triggered 39-second Audio Text clearing was removed. Dashboard/UDS periodic transmissions require fresh ignition and RFHUB RUN information, allowing Start/Stop display persistence without keeping the vehicle awake after ignition OFF.
 - The USB-powered Canable configuration retains `DISABLE_LOW_CONSUME`; UCAN-specific power handling is not reused blindly.
+
+- In v3.9.5.0, the main menu contains Parameters, Features and Settings. Settings contains Exit, Parameters setup and Features setup.
+- Immobilizer is located immediately after Seatbelt in Parameters, with its complete original functionality retained.
+- Within Settings, long OK returns one level; in setup menus it saves changes and preserves the selected position for re-entry. Explicit Save&Exit returns to the Save&Exit position. Settings opens at Exit. Parameters and Features retain their original button handling. Long OK in the main menu exits BACCAble.
 
 ## Development history
 
@@ -109,6 +113,42 @@ Integrated Gaucho commit `495d72a` (upstream V.3.9.4): count consecutive USB int
 - Replace stale `timerTest` builder paths with per-configuration project-local build paths and remove its stale project reference; align the CubeMX project name and file name with baccable.ioc. All C1/C2/BH configurations are retained.
 - C1/C2/BH STM32CubeIDE builds passed on 2026-11-24 after the MODE SENSE WP-bit addition; corresponding ELF/MAP outputs are present. Targeted C2/BH VERSION.TXT, Windows write protection and DTC log tests passed. Raw reserved-sector masking was source-checked only. Source attribution comments were updated without changing executable code. The earlier physical Flash write guard is retained and marked in diskio.c.
 
+### Full Charge research branch (suspended, 2026-12-20)
+
+Experimental Full Charge development and vehicle testing are suspended until substantive new technical information is received from Netzmark. The experimental FC code and debug pages are excluded from the normal firmware branch. No active SoC manipulation is included. Normal development resumed from v3.9.4.2 VERIFIED.
+
+### v3.9.5.0 – Menu Restructure (VEHICLE VERIFIED, @Shadin)
+
+- Introduced the Parameters, Features and Settings main-menu hierarchy, moving both setup menus under Settings.
+- Relocated the complete Immobilizer menu item after Seatbelt in Parameters without changing its control or persistence behavior.
+- Added context-sensitive long OK navigation and retained explicit Exit and Save&Exit entries. Setup position is preserved after long OK; explicit Save&Exit returns to its own position on re-entry.
+- Preserved personal `user_config.h`, C1/C2/BH compatibility, both display paths and the Pump Force disabled default.
+- User-reported STM32CubeIDE builds: 4/4 PASS (C1, C2, BH with user_config, and ReleaseCANable).
+- Vehicle verification on 2026-12-20: 10/10 PASS, 0 FAIL, 0 SKIP: startup/main menu, Parameters, Immobilizer, Features, Settings, both setup menus, BACCAble exit, configuration persistence and vehicle sleep. Memory usage comparison remains undocumented.
+
+### v3.9.5.0 – FLAT / FLAT IMMO (experimental alternatives)
+
+The FLAT variant removes the separate Features submenu and places its enabled functions directly in the main menu in their original order. Parameters and Settings are renamed Parameters menu and Settings menu. FLAT IMMO additionally moves the complete Immobilizer item from Parameters to the end of the main menu. Disabled features remain hidden; feature-specific button handling and Settings navigation are retained by design.
+
+FLAT IMMO main-menu order (subject to feature availability):
+
+1. BACCAble v3.9.5.0
+2. Parameters menu
+3. Settings menu
+4. Dyno mode
+5. Front brake
+6. 4WD
+7. HAS
+8. Toggle exhaust
+9. Max hold
+10. Read faults
+11. Clear faults
+12. Clear DTC logs
+13. Reset statistics
+14. Immobilizer ON / OFF
+
+Both alternatives are retained separately. FLAT IMMO is the preferred layout, but remains PREBUILD pending explicit build and vehicle-test confirmation. The displayed version is still v3.9.5.0. The proposed v3.9.5.1 release and reference promotion are conditional on successful verification; v3.9.5.0 Menu Restructure remains the verified reference until then.
+
 ## Files in this archive
 
 - `firmware/ledsStripController/` – STM32CubeIDE project, C1/C2/BH configurations, source files and personal `user_config.h`.
@@ -123,5 +163,6 @@ Integrated Gaucho commit `495d72a` (upstream V.3.9.4): count consecutive USB int
 - Mark own changes with English `@Shadin` comments at function or block level; retain Gaucho and Netzmark attribution without claiming upstream code. Keep Pump Force disabled.
 - Do not reopen closed topics without a new requirement.
 - Keep firmware version strings free of `-dev`; track verification separately.
+- Keep BUILD PASS and VEHICLE VERIFIED separate; provide a complete STM32CubeIDE ZIP and patch/diff for firmware changes.
 - Record future release changes in this file rather than creating additional version-specific Markdown documents.
 

@@ -15,14 +15,7 @@
 const uint8_t baccableMainOrder[] = {
     MENU_VERSION,
     MENU_SHOW_PARAMETERS,
-    MENU_PARAMS_SETUP,
-    MENU_MAIN_SETUP,
-    MENU_FEATURES,
-    MENU_IMMOBILIZER
-};
-
-const uint8_t baccableFeatureOrder[] = {
-    MENU_FEATURES_EXIT,
+    MENU_SETTINGS, /* @Shadin: flat main menu */
     MENU_DYNO,
     MENU_FRONT_BRAKE,
     MENU_4WD,
@@ -32,12 +25,12 @@ const uint8_t baccableFeatureOrder[] = {
     MENU_READ_FAULTS,
     MENU_CLEAR_FAULTS,
     MENU_CLEAR_DTC_LOG,
-    MENU_RESET_STATISTICS
+    MENU_RESET_STATISTICS,
+    MENU_IMMOBILIZER /* @Shadin: last main menu item */
 };
 
 /* Counts follow the arrays automatically when menu items are moved. */
 const uint8_t baccableMainMenuCount = (uint8_t)(sizeof baccableMainOrder / sizeof baccableMainOrder[0]);
-const uint8_t baccableFeatureMenuCount = (uint8_t)(sizeof baccableFeatureOrder / sizeof baccableFeatureOrder[0]);
 #endif
 
 const char *FW_VERSION=_FW_VERSION;
@@ -203,10 +196,10 @@ const char *FW_VERSION=_FW_VERSION;
 	uint8_t main_dashboardPageIndex=0;
 	uint8_t dashboard_menu_indent_level=0;
 	uint8_t maxHold_enabled=0; // 0=Max Hold OFF, 1=Max Hold ON (RAM only, resets on power cycle)
-	uint8_t dashboard_main_menu_array_len=18;
+	uint8_t dashboard_main_menu_array_len=20;
 	uint8_t dashboard_main_menu_array[20][30]={
 			{}, // [ 0] MENU_VERSION
-			{'S','h','o','w',' ','p','a','r','a','m','e','t','e','r','s',' ',' ',' '}, // [ 1] MENU_SHOW_PARAMETERS
+			"Parameters menu   ", // [ 1] MENU_SHOW_PARAMETERS
 			{'R','e','a','d',' ','f','a','u','l','t','s',' ',' ',' ',' ',' ',' ',' '}, // [ 2] MENU_READ_FAULTS
 			{'C','l','e','a','r',' ','f','a','u','l','t','s',' ',' ',' ',' ',' ',' '}, // [ 3] MENU_CLEAR_FAULTS
 			{'I','m','m','o','b','i','l','i','z','e','r',' ','O','n',' ',' ',' ',' '}, // [ 4] MENU_IMMOBILIZER
@@ -214,15 +207,17 @@ const char *FW_VERSION=_FW_VERSION;
 			{'T','o','g','g','l','e',' ','E','S','C','/','T','C',' ',' ',' ',' ',' '}, // [ 6] MENU_ESC_TC_HIDDEN
 			{'F','r','o','n','t',' ','b','r','a','k','e',' ','N','o','r','m','a','l'}, // [ 7] MENU_FRONT_BRAKE
 			{'4','W','D',' ',' ','e','n','a','b','l','e','d',' ',' ',' ',' ',' ',' '}, // [ 8] MENU_4WD
-			{'M','a','i','n',' ','s','e','t','u','p',' ','m','e','n','u',' ',' ',' '}, // [ 9] MENU_MAIN_SETUP
-			{'P','a','r','a','m','s',' ','s','e','t','u','p',' ','m','e','n','u',' '}, // [10] MENU_PARAMS_SETUP
+			"Features setup    ", // [ 9] MENU_MAIN_SETUP
+			"Parameters setup  ", // [10] MENU_PARAMS_SETUP
 			{'E','n','a','b','l','e',' ','H','A','S',' ',' ',' ',' ',' ',' ',' ',' '}, // [11] MENU_HAS
 			{'T','o','g','g','l','e',' ','e','x','h','a','u','s','t',' ',' ',' ',' '}, // exhaust valves DR 11/10/2026 - was "Toggle QV Valve" | [12] MENU_EXHAUST
 			{'C','l','e','a','r',' ','D','T','C',' ','l','o','g','s',' ',' ',' '}, // [13] MENU_CLEAR_DTC_LOG @Shadin
 			{'R','e','s','e','t',' ','s','t','a','t','i','s','t','i','c','s',' ',' '}, // [14] MENU_RESET_STATISTICS
 			{'M','a','x',' ','h','o','l','d',' ','O','f','f',' ',' ',' ',' ',' ',' '}, // [15] MENU_MAX_HOLD
-            {'F','e','a','t','u','r','e','s',' ','m','e','n','u',' ',' ',' ',' ',' '}, // [16] MENU_FEATURES
+            "Features          ", // [16] MENU_FEATURES
             {'E','x','i','t',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' '}, // [17] MENU_FEATURES_EXIT
+            "Settings menu     ", /* @Shadin */
+            "Exit              ",
 
 	};
 	uint8_t setup_dashboardPageIndex=0;

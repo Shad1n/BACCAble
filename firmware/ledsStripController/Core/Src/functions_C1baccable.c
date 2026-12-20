@@ -1068,7 +1068,7 @@ if (baccableDashboardMenuVisible &&
             break;
  
         case 1: // Parameters & Rotator Page
-            if(main_dashboardPageIndex == 1) {
+            if(main_dashboardPageIndex == 1) { /* @Shadin */
                 clearFaultsRequest = 0;
                 uint16_t idToRequest = 0xFFFF;
  

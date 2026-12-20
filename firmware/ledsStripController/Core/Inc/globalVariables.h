@@ -181,13 +181,12 @@
             MENU_RESET_STATISTICS = 14,
             MENU_MAX_HOLD = 15,
             MENU_FEATURES = 16,
-            MENU_FEATURES_EXIT = 17
+            MENU_FEATURES_EXIT = 17,
+            MENU_SETTINGS = 18, MENU_SETTINGS_EXIT = 19 /* @Shadin */
         } BaccableMenuId;
 
         extern const uint8_t baccableMainOrder[];
-        extern const uint8_t baccableFeatureOrder[];
         extern const uint8_t baccableMainMenuCount;
-        extern const uint8_t baccableFeatureMenuCount;
 
 		extern uint8_t main_dashboardPageIndex;
 		extern uint8_t dashboard_menu_indent_level;

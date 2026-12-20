@@ -11,7 +11,11 @@
 
 /* Menu restructuring: legacy IDs remain unchanged; 16=Features, 17=Exit. */
 #if defined(C1baccable)
-static uint8_t baccableFeaturesActive = 0;
+/* @Shadin: Settings uses the existing level-zero list navigation. */
+static uint8_t baccableInSettings(void) {
+    return main_dashboardPageIndex==MENU_SETTINGS_EXIT || main_dashboardPageIndex==MENU_MAIN_SETUP || main_dashboardPageIndex==MENU_PARAMS_SETUP;
+}
+static const uint8_t settingsOrder[] = {MENU_SETTINGS_EXIT, MENU_PARAMS_SETUP, MENU_MAIN_SETUP};
 static uint8_t baccableMenuAllowed(uint8_t id) {
     switch(id) {
 		/* @Shadin: Refer to the existing menu IDs instead of repeating numeric literals. */
@@ -26,8 +30,8 @@ static uint8_t baccableMenuAllowed(uint8_t id) {
     }
 }
 static void baccableMenuStep(int direction) {
-    const uint8_t *order = baccableFeaturesActive ? baccableFeatureOrder : baccableMainOrder;
-    const uint8_t count = baccableFeaturesActive ? baccableFeatureMenuCount : baccableMainMenuCount;
+    const uint8_t *order = baccableInSettings() ? settingsOrder : baccableMainOrder;
+    const uint8_t count = baccableInSettings() ? sizeof settingsOrder : baccableMainMenuCount;
     uint8_t position = 0;
     for(uint8_t i=0;i<count;i++) if(order[i]==main_dashboardPageIndex) { position=i; break; }
     for(uint8_t tries=0;tries<count;tries++) {
@@ -35,6 +39,86 @@ static void baccableMenuStep(int direction) {
         if(baccableMenuAllowed(order[position])) { main_dashboardPageIndex=order[position]; break; }
     }
 }
+/* @Shadin: Shared Save&Exit actions for short and long OK. */
+static void baccableSaveFeatures(void) {
+//if some change occurred
+											if(	((uint16_t)function_smart_disable_start_stop_enabled	!= readFromFlash(2)) 	|| //S&S enable status
+												((uint16_t)function_led_strip_controller_enabled		!= readFromFlash(3)) 	|| //LED_STRIP_CONTROLLER_ENABLED
+												((uint16_t)function_shift_indicator_enabled				!= readFromFlash(4)) 	|| //SHIFT_INDICATOR_ENABLED
+												((uint16_t)shift_threshold								!= readFromFlash(5))	|| //SHIFT_THRESHOLD
+												((uint16_t)function_ipc_my23_is_installed				!= readFromFlash(6))	|| //IPC_MY23_IS_INSTALLED
+												((uint16_t)function_route_msg_enabled					!= readFromFlash(7))	|| //ROUTE_MSG
+												((uint16_t)function_dyno_mode_master_enabled			!= readFromFlash(8))	|| //DYNO_MODE_MASTER
+												((uint16_t)function_acc_virtual_pad_enabled				!= readFromFlash(9))	|| //ACC_VIRTUAL_PAD
+												((uint16_t)function_front_brake_forcer_master			!= readFromFlash(10))	|| //FRONT_BRAKE_FORCER_MASTER
+												((uint16_t)function_4wd_disabler_enabled				!= readFromFlash(11))	|| //_4WD_DISABLER
+												((uint16_t)function_remote_start_Enabled				!= readFromFlash(12))	|| //REMOTE_START_ENABLED
+												((uint16_t)function_clear_faults_enabled				!= readFromFlash(13))	|| //CLEAR_FAULTS_ENABLED
+												((uint16_t)function_esc_tc_customizator_enabled			!= readFromFlash(14))	|| //ESC_TC_CUSTOMIZATOR_MASTER
+												((uint16_t)function_read_faults_enabled					!= readFromFlash(15))	|| //READ_FAULTS_ENABLED
+												((uint16_t)function_is_diesel_enabled					!= readFromFlash(16))	|| //IS_DIESEL
+												((uint16_t)function_regeneration_alert_enabled			!= readFromFlash(17))	|| //REGENERATION_ALERT_ENABLED
+												((uint16_t)launch_torque_threshold						!= readFromFlash(18))	|| //LAUNCH_ASSIST_THRESHOLD
+												((uint16_t)function_seatbelt_alarm_enabled				!= readFromFlash(19))	|| //SEATBELT_ALARM_DISABLED
+												((uint16_t)function_pedal_booster_enabled				!= readFromFlash(20))	|| //PEDAL_BOOSTER_ENABLED
+												((uint16_t)function_disable_odometer_blink				!= readFromFlash(21))	|| //DISABLE_ODOMETER_BLINK
+												((uint16_t)function_show_race_mask						!= readFromFlash(22))	|| //SHOW_RACE_MASK
+												((uint16_t)function_park_mirror							!= readFromFlash(23))	|| //PARK_MIRROR
+												((uint16_t)function_acc_autostart						!= readFromFlash(24))	|| //ACC_AUTOSTART
+												((uint16_t)function_close_windows_with_door_lock		!= readFromFlash(25))	|| //CLOSE_WINDOWS
+												((uint16_t)function_open_windows_with_door_lock			!= readFromFlash(26))	|| //OPEN_WINDOWS
+												((uint16_t)HAS_function_enabled							!= readFromFlash(27))	|| //HAS_VIRTUAL_PAD
+												((uint16_t)QV_exhaust_flap_function_enabled				!= readFromFlash(28))	|| //QV_EXHAUST_FLAP_FUNCTION_ENABLED
+												((uint16_t)(uint8_t)pedal_map_power						!= readFromFlash(29))	|| //PEDAL_MAP_POWER
+												((uint16_t)parkSensorsMuteFunctionEnabled				!= readFromFlash(30))	|| //FRONT_PARK_MUTE
+												((uint16_t)snifferFunctionEnabled						!= readFromFlash(31))	|| //SNIFFER //sniffer function 24/08/2026
+												((uint16_t)elm327FunctionEnabled						!= readFromFlash(32))	 || //ELM327 //elm327 function 26/08/2026
+												((uint16_t)dnaMemoryFunctionEnabled != readFromFlash(33)) ||
+                                                ((uint16_t)reverseMuteFunctionEnabled != readFromFlash(34)) ) {
+													/* @Shadin: Preserve the original Save&Exit user experience.
+													 * Transactional Flash validation stays in config_store_save();
+													 * no hidden LED-only error state or menu lock on failure. */
+													const uint8_t snifferChanged = snifferFunctionEnabled != (uint8_t)readFromFlash(31);
+													const uint8_t elm327Changed = elm327FunctionEnabled != (uint8_t)readFromFlash(32);
+													(void)saveOnflash();
+													//sniffer function 24/08/2026 - BEGIN
+													//the only setting here with a real hardware side effect (usb re-enumeration), so unlike every
+													//other setting above it is deliberately applied here, at save&exit, rather than immediately on
+													//toggle: this way the usb bring up (and its host detection window) only ever starts
+													//once the user has actually committed to leaving this menu with the new value.
+													if(snifferChanged){
+														if(snifferFunctionEnabled){
+															snifferStart();
+														}else{
+															snifferStop();
+														}
+														uint8_t tmpArrSniffer[2]={C2_Bh_BusID,C2_Bh_cmdSnifferDisabled};
+														if(snifferFunctionEnabled) tmpArrSniffer[1]=C2_Bh_cmdSnifferEnabled;
+														addToUARTSendQueue(tmpArrSniffer, 2);
+													}
+													//sniffer function 24/08/2026 - END
+
+													//elm327 function 26/08/2026 - BEGIN
+													//same reasoning as the sniffer above: applied here, at save&exit, not on toggle.
+													//Starting it only brings the usb port up and opens the detection window - the
+													//baccable keeps working normally until a host actually shows up.
+													if(elm327Changed){
+														if(elm327FunctionEnabled){
+															elm327Start();
+														}else{
+															elm327Stop();
+														}
+													}
+													//elm327 function 26/08/2026 - END
+													/* @Shadin: Saved above; no second Flash write. */
+											}
+											    dashboard_menu_indent_level=0;
+}
+static void baccableSaveParameters(void) {
+    (void)saveShownParamsOnflash();
+    dashboard_menu_indent_level=0;
+}
+
 #endif
 
 	/* @netzmark to speed-up clicks reaction */
@@ -536,15 +620,12 @@ if(main_dashboardPageIndex==2 && faultsStateMachine==3 && faultsDTCcount>0){ //r
 
 						if(dashboard_menu_indent_level==0){
 							switch(main_dashboardPageIndex){
-                                case 16: // Enter Features submenu
-                                    baccableFeaturesActive=1;
-                                    main_dashboardPageIndex=17;
-                                    if(!baccableMenuAllowed(main_dashboardPageIndex)) baccableMenuStep(1);
+                                case MENU_SETTINGS: /* @Shadin */
+                                    main_dashboardPageIndex=MENU_SETTINGS_EXIT;
                                     sendMainDashboardPageToSlaveBaccable();
                                     break;
-                                case 17: // Exit Features submenu
-                                    baccableFeaturesActive=0;
-                                    main_dashboardPageIndex=16;
+                                case MENU_SETTINGS_EXIT:
+                                    main_dashboardPageIndex=MENU_SETTINGS;
                                     sendMainDashboardPageToSlaveBaccable();
                                     break;
 								case 1: //show params
@@ -690,80 +771,9 @@ if(main_dashboardPageIndex==2 && faultsStateMachine==3 && faultsDTCcount>0){ //r
 								case 9: //setup menu
 									switch(setup_dashboardPageIndex){
 										case 0: //{'S','A','V','E','&','E','X','I','T',},
-											//if some change occurred
-											if(	((uint16_t)function_smart_disable_start_stop_enabled	!= readFromFlash(2)) 	|| //S&S enable status
-												((uint16_t)function_led_strip_controller_enabled		!= readFromFlash(3)) 	|| //LED_STRIP_CONTROLLER_ENABLED
-												((uint16_t)function_shift_indicator_enabled				!= readFromFlash(4)) 	|| //SHIFT_INDICATOR_ENABLED
-												((uint16_t)shift_threshold								!= readFromFlash(5))	|| //SHIFT_THRESHOLD
-												((uint16_t)function_ipc_my23_is_installed				!= readFromFlash(6))	|| //IPC_MY23_IS_INSTALLED
-												((uint16_t)function_route_msg_enabled					!= readFromFlash(7))	|| //ROUTE_MSG
-												((uint16_t)function_dyno_mode_master_enabled			!= readFromFlash(8))	|| //DYNO_MODE_MASTER
-												((uint16_t)function_acc_virtual_pad_enabled				!= readFromFlash(9))	|| //ACC_VIRTUAL_PAD
-												((uint16_t)function_front_brake_forcer_master			!= readFromFlash(10))	|| //FRONT_BRAKE_FORCER_MASTER
-												((uint16_t)function_4wd_disabler_enabled				!= readFromFlash(11))	|| //_4WD_DISABLER
-												((uint16_t)function_remote_start_Enabled				!= readFromFlash(12))	|| //REMOTE_START_ENABLED
-												((uint16_t)function_clear_faults_enabled				!= readFromFlash(13))	|| //CLEAR_FAULTS_ENABLED
-												((uint16_t)function_esc_tc_customizator_enabled			!= readFromFlash(14))	|| //ESC_TC_CUSTOMIZATOR_MASTER
-												((uint16_t)function_read_faults_enabled					!= readFromFlash(15))	|| //READ_FAULTS_ENABLED
-												((uint16_t)function_is_diesel_enabled					!= readFromFlash(16))	|| //IS_DIESEL
-												((uint16_t)function_regeneration_alert_enabled			!= readFromFlash(17))	|| //REGENERATION_ALERT_ENABLED
-												((uint16_t)launch_torque_threshold						!= readFromFlash(18))	|| //LAUNCH_ASSIST_THRESHOLD
-												((uint16_t)function_seatbelt_alarm_enabled				!= readFromFlash(19))	|| //SEATBELT_ALARM_DISABLED
-												((uint16_t)function_pedal_booster_enabled				!= readFromFlash(20))	|| //PEDAL_BOOSTER_ENABLED
-												((uint16_t)function_disable_odometer_blink				!= readFromFlash(21))	|| //DISABLE_ODOMETER_BLINK
-												((uint16_t)function_show_race_mask						!= readFromFlash(22))	|| //SHOW_RACE_MASK
-												((uint16_t)function_park_mirror							!= readFromFlash(23))	|| //PARK_MIRROR
-												((uint16_t)function_acc_autostart						!= readFromFlash(24))	|| //ACC_AUTOSTART
-												((uint16_t)function_close_windows_with_door_lock		!= readFromFlash(25))	|| //CLOSE_WINDOWS
-												((uint16_t)function_open_windows_with_door_lock			!= readFromFlash(26))	|| //OPEN_WINDOWS
-												((uint16_t)HAS_function_enabled							!= readFromFlash(27))	|| //HAS_VIRTUAL_PAD
-												((uint16_t)QV_exhaust_flap_function_enabled				!= readFromFlash(28))	|| //QV_EXHAUST_FLAP_FUNCTION_ENABLED
-												((uint16_t)(uint8_t)pedal_map_power						!= readFromFlash(29))	|| //PEDAL_MAP_POWER
-												((uint16_t)parkSensorsMuteFunctionEnabled				!= readFromFlash(30))	|| //FRONT_PARK_MUTE
-												((uint16_t)snifferFunctionEnabled						!= readFromFlash(31))	|| //SNIFFER //sniffer function 24/08/2026
-												((uint16_t)elm327FunctionEnabled						!= readFromFlash(32))	 || //ELM327 //elm327 function 26/08/2026
-												((uint16_t)dnaMemoryFunctionEnabled != readFromFlash(33)) ||
-                                                ((uint16_t)reverseMuteFunctionEnabled != readFromFlash(34)) ) {
-													/* @Shadin: Preserve the original Save&Exit user experience.
-													 * Transactional Flash validation stays in config_store_save();
-													 * no hidden LED-only error state or menu lock on failure. */
-													const uint8_t snifferChanged = snifferFunctionEnabled != (uint8_t)readFromFlash(31);
-													const uint8_t elm327Changed = elm327FunctionEnabled != (uint8_t)readFromFlash(32);
-													(void)saveOnflash();
-													//sniffer function 24/08/2026 - BEGIN
-													//the only setting here with a real hardware side effect (usb re-enumeration), so unlike every
-													//other setting above it is deliberately applied here, at save&exit, rather than immediately on
-													//toggle: this way the usb bring up (and its host detection window) only ever starts
-													//once the user has actually committed to leaving this menu with the new value.
-													if(snifferChanged){
-														if(snifferFunctionEnabled){
-															snifferStart();
-														}else{
-															snifferStop();
-														}
-														uint8_t tmpArrSniffer[2]={C2_Bh_BusID,C2_Bh_cmdSnifferDisabled};
-														if(snifferFunctionEnabled) tmpArrSniffer[1]=C2_Bh_cmdSnifferEnabled;
-														addToUARTSendQueue(tmpArrSniffer, 2);
-													}
-													//sniffer function 24/08/2026 - END
-
-													//elm327 function 26/08/2026 - BEGIN
-													//same reasoning as the sniffer above: applied here, at save&exit, not on toggle.
-													//Starting it only brings the usb port up and opens the detection window - the
-													//baccable keeps working normally until a host actually shows up.
-													if(elm327Changed){
-														if(elm327FunctionEnabled){
-															elm327Start();
-														}else{
-															elm327Stop();
-														}
-													}
-													//elm327 function 26/08/2026 - END
-													/* @Shadin: Saved above; no second Flash write. */
-											}
-											dashboard_menu_indent_level=0;
-											break;
-										case 1: //{'[',' ',']','S','t','a','r','t','&','S','t','o','p'},
+											baccableSaveFeatures();
+                                            break;
+case 1: //{'[',' ',']','S','t','a','r','t','&','S','t','o','p'},
 											function_smart_disable_start_stop_enabled=!function_smart_disable_start_stop_enabled;
 											requestToDisableStartAndStop=0;
 											break;
@@ -934,9 +944,10 @@ if(main_dashboardPageIndex==2 && faultsStateMachine==3 && faultsDTCcount>0){ //r
 											break;
 									}
 									resetDashboardTimers(); //@netzmark to speed-up clicks reaction XX
-									sendSetupDashboardPageToSlaveBaccable();
-									break;
-								case 2: //read faults - ritorna al menu principale //readFaults 12/08/2026
+									if (dashboard_menu_indent_level==0) sendMainDashboardPageToSlaveBaccable();
+                                    else sendSetupDashboardPageToSlaveBaccable();
+                                    break;
+                                case 2: //read faults - ritorna al menu principale //readFaults 12/08/2026
 									faultsStateMachine = 0xFF; // interrompe eventuale sequenza UDS in corso
 									dashboard_menu_indent_level = 0;
 /* STAGE_C1C_OPTIONAL_ECU_STATUS_UI BEGIN */
@@ -955,8 +966,7 @@ if(main_dashboardPageIndex==2 && faultsStateMachine==3 && faultsDTCcount>0){ //r
 									switch(params_setup_dashboardPageIndex){
 										case 0: //{'S','A','V','E','&','E','X','I','T',},
 											/* @Shadin: Keep the original Save&Exit behavior. */
-											(void)saveShownParamsOnflash();
-											dashboard_menu_indent_level=0;
+											baccableSaveParameters();
 											resetDashboardTimers(); //@netzmark to speed-up clicks reaction XX
 											sendMainDashboardPageToSlaveBaccable(); //@netzmark to speed-up clicks reaction XX
 											break;
@@ -993,7 +1003,14 @@ if(main_dashboardPageIndex==2 && faultsStateMachine==3 && faultsDTCcount>0){ //r
 						if (wheelPressedButtonID==0x89 && (lastPressedWheelButtonDuration>50)){//we pressed RES for around 2 seconds, therefore we want to enable/disable Baccable menu on dashboard
 							wheelPressedButtonID=0x90; //avoid returning here until button is not released
 
-if (baccableDashboardMenuVisible && dashboard_menu_indent_level==0 && main_dashboardPageIndex==2 && function_read_faults_enabled==1) {
+/* @Shadin: Consume long OK once, using the same save actions as short OK. */
+                            if (baccableDashboardMenuVisible && baccableInSettings()) {
+                                if (dashboard_menu_indent_level==1 && main_dashboardPageIndex==MENU_MAIN_SETUP) baccableSaveFeatures();
+                                else if (dashboard_menu_indent_level==1 && main_dashboardPageIndex==MENU_PARAMS_SETUP) baccableSaveParameters();
+                                else { main_dashboardPageIndex=MENU_SETTINGS; }
+                                resetDashboardTimers();
+                                sendMainDashboardPageToSlaveBaccable();
+                            } else if (baccableDashboardMenuVisible && dashboard_menu_indent_level==0 && main_dashboardPageIndex==2 && function_read_faults_enabled==1) {
                                 stageC1cDtcBegin();
                                 dtcLogManualReadBegin(); // @Shadin: one log per manual read
                                 dashboard_menu_indent_level++;
@@ -1007,7 +1024,6 @@ if (baccableDashboardMenuVisible && dashboard_menu_indent_level==0 && main_dashb
 
 							//LOG("Dashboard vis: %d\r\n", baccableDashboardMenuVisible);
 
-							if(!baccableDashboardMenuVisible) baccableFeaturesActive=0;
                             if(!baccableDashboardMenuVisible){ //if menu needs to be hidden, print spaces to clear the string on dashboard
 								clearDashboardBaccableMenu();
 							// Request a one-shot HU text refresh after the clear frame.

@@ -18,7 +18,7 @@
 	uint8_t params_setup_dashboardPageIndex=0;
 	uint8_t total_pages_in_params_setup_dashboard_menu=0;
 
-	uint8_t total_pages_in_dashboard_menu_gasoline=53;
+	uint8_t total_pages_in_dashboard_menu_gasoline=51;
 	uint8_t total_pages_in_dashboard_menu_diesel=54;
 	uint8_t currentParamElementSelection=0;
 
@@ -89,8 +89,8 @@
 	    { 255, {91, 92, 93, 94}},	// Group Misfire C1-C4
 	    { 254, {3, 35, 4, 200}},	// Group Battery: SoC, Voltage, Current (Petrol)
 	    { 253, {3, 62, 4, 200}},	// Group Battery: SoC, Voltage, Current (Diesel)
-		{ 252, {35, 34, 96, 200}},	// Group VBAT-UDS, SoC-UDS-BCM, IBS-temperature v1
-		{ 251, {35, 34, 96, 200}},	// Group VBAT-UDS, SoC-UDS-BCM, IBS-temperature	v2
+//		{ 252, {35, 34, 96, 200}},	// Group VBAT-UDS, SoC-UDS-BCM, IBS-temperature v1
+//		{ 251, {35, 34, 96, 200}},	// Group VBAT-UDS, SoC-UDS-BCM, IBS-temperature	v2
 //	    { 201, {x,  y, v, z}}, 				// Starting address
 		{ 200, {200, 200, 200, 200}}											// Guard (STOP) (it's programmable ignored so don't use it but don't change also)
 //		{ UDS_STOP_ID, {UDS_STOP_ID, UDS_STOP_ID, UDS_STOP_ID, UDS_STOP_ID}}	// Guard (STOP) (it's programmable ignored so don't use it but don't change also)
@@ -109,8 +109,6 @@
 					{.name="Battery: $3.1fA, SoC: $3.0f%",						.udsParamId={4,		3		}}, //param couple: Voltage and SoC
 					{.name="Battery: $2.2fV, SoC: $3.0f%",						.udsParamId={35,	3		}}, //param couple: Current and SoC
 					{.name="Battery: $3.0f%, $2.2fV, $3.1fA",					.udsParamId={254,   254		}}, //param group: Voltage, Current, SoC,
-					{.name="Battery: $2.2fV, $3.0f%, $3.1f""\xB0""C",			.udsParamId={252,   252		}}, //@netzmark: Group VBAT-UDS, SoC-UDS-BCM, IBS-temperature v1
-					{.name="Battery: $2.2fV, $3.0f%, $3.1f""\xB0""C",			.udsParamId={251,   251		}}, //@netzmark: Group VBAT-UDS, SoC-UDS-BCM, IBS-temperature v2
 					{.name="Exh.: $3.0f""\xB0""C, Cat.: $3.0f""\xB0""C",		.udsParamId={40,	41		}}, //param couple: Exhaust/Catalyst air temperature
 					{.name="RAIL: $4.0fbar, GPF: $2.0f%",						.udsParamId={83,	55		}}, //param couple: Rail pressure / GPF clogging
 					{.name="Power: $3.0fHp, $3.0fNm",							.udsParamId={1,		2		}}, //param couple: PWR and Torque
