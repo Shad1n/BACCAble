@@ -211,7 +211,7 @@ const char *FW_VERSION=_FW_VERSION;
 			"Parameters setup  ", // [10] MENU_PARAMS_SETUP
 			{'E','n','a','b','l','e',' ','H','A','S',' ',' ',' ',' ',' ',' ',' ',' '}, // [11] MENU_HAS
 			{'T','o','g','g','l','e',' ','e','x','h','a','u','s','t',' ',' ',' ',' '}, // exhaust valves DR 11/10/2026 - was "Toggle QV Valve" | [12] MENU_EXHAUST
-			{'C','l','e','a','r',' ','D','T','C',' ','l','o','g','s',' ',' ',' '}, // [13] MENU_CLEAR_DTC_LOG @Shadin
+			{'C','l','e','a','r',' ','D','T','C',' ','l','o','g','s',' ',' ',' ',' '}, // [13] MENU_CLEAR_DTC_LOG @Shadin
 			{'R','e','s','e','t',' ','s','t','a','t','i','s','t','i','c','s',' ',' '}, // [14] MENU_RESET_STATISTICS
 			{'M','a','x',' ','h','o','l','d',' ','O','f','f',' ',' ',' ',' ',' ',' '}, // [15] MENU_MAX_HOLD
             "Features          ", // [16] MENU_FEATURES
@@ -277,6 +277,7 @@ const char *FW_VERSION=_FW_VERSION;
 	uint32_t last_sent_uds_parameter_request_Time=0; //stores last time we send a uds parameter request
 
 	uint8_t last_41A_raw_data[8]={0};	// raw 0x41A frame data for diagnostic parameters
+	float brakeTravelStatus = 0.0f; /* @Shadin: Gaucho brake travel display value. */
 
 	uint8_t dieselEngineRegenerationMode=0; //0=None, 1=DPF_REGEN_LO, 2=DPF_REGEN_HI, 3=NSC_DE_NOX_REGEN, 4=NSC_DE_SOX_REGEN, 5=SCR_HEATUP_STRATEGY
 

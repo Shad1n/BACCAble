@@ -223,6 +223,7 @@
 		extern uint32_t last_sent_uds_parameter_request_Time; //stores last time we send a uds parameter request
 
 		extern uint8_t last_41A_raw_data[8];	// raw 0x41A frame data for diagnostic parameters
+		extern float brakeTravelStatus; /* @Shadin: Gaucho 0x107 read-only parameter. */
 
 		extern uint8_t dieselEngineRegenerationMode; //0=None, 1=DPF_REGEN_LO, 2=DPF_REGEN_HI, 3=NSC_DE_NOX_REGEN, 4=NSC_DE_SOX_REGEN, 5=SCR_HEATUP_STRATEGY
 

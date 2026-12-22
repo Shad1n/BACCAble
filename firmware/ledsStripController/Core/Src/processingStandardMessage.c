@@ -155,6 +155,17 @@ void processingStandardMessage(){
 			#endif
 			break;
 
+		case 0x00000107:
+			#if defined(C1baccable)
+				/* @Shadin: Adapt Gaucho brake pedal percentage (0x107 byte 0, raw * 0.4).
+				 * Display only: no brake forwarding, Park Mute or control changes. */
+				if (rx_msg_header.DLC >= 1u && rx_msg_header.RTR == CAN_RTR_DATA) {
+					brakeTravelStatus = rx_msg_data[0] * 0.4f;
+					uds_values_cache[18] = brakeTravelStatus;
+					nativeMaxHoldUpdate(18);
+				}
+			#endif
+			break;
 			//@netzmark 0x116 test
 		case 0x00000116:
 		    #if defined(C2baccable)

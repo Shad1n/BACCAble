@@ -26,19 +26,22 @@ void processingMessage0x000000FC(){
 	#if defined(C2baccable)
 		if(currentRpmSpeed< 400 ){
 			if(ESCandTCinversion!=0) ESCandTCinversion=0;
-			if(DynoModeEnabled!=0) DynoModeEnabled=0;
+			if(DynoModeEnabled!=0){
+				DynoModeEnabled=0;
+				// Gaucho: notify C1 when engine-off clears the local Dyno state.
+				// @Shadin: Port the upstream status notification only; keep existing RPM and ignition handling.
+				uint8_t tmpArrDynoOff[2]={C1BusID,C1cmdDynoNotActive};
+				addToUARTSendQueue(tmpArrDynoOff, 2);
+			}
 			if(front_brake_forced!=0) front_brake_forced=255;
 		}
 		// @netzmark: used by PDC DISABLE code (pdcAutoDisable)
 		// Reverse gear on C2 detection
 		if(rx_msg_header.DLC >= 4) {
-			if(rx_msg_data[3] == 0x06) {
-				reverseGearActive = 1; // Reverse gear driving
-				//onboardLed_blue_on();
-			} else {
-				reverseGearActive = 0; // Forward driving or parking post
-				//onboardLed_blue_off();
-			}
+			// Gaucho: extract the two-bit reverse gear field, not unrelated bits.
+			// @Shadin: Adapt the upstream mask to the Netzmark PDC input; retain raw 2/3
+			// so an unknown state is not interpreted as confirmed non-reverse (0).
+			reverseGearActive = (rx_msg_data[3] >> 2) & 0x03u; // 0=not engaged, 1=reverse, 2/3=other
 		}
 		// @netzmark - end
 	#endif

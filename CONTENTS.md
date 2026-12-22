@@ -1,10 +1,11 @@
 # BACCAble – Contents and Development History
 
-**Current development version:** v3.9.5.0 FLAT IMMO (PREBUILD; proposed v3.9.5.1 after verification)
-**Current verified release:** v3.9.5.0 VERIFIED (Menu Restructure; 2026-12-20)
-**Previous verified reference:** v3.9.4.2 VERIFIED (USB Storage Consistency)
+**Current development version:** v3.10.7.0 (final Stage F3)
+**Current verified release:** v3.10.7.0 VEHICLE VERIFIED (2026-12-22; tested scope)
+**Previous verified reference:** v3.9.5.0 VERIFIED (Menu Restructure)
 **Upstream:** [Gaucho BACCAble](https://github.com/gaucho1978/BACCAble) and [Netzmark BACCAble](https://github.com/netzmark/BACCAble)  
-**Custom modifications:** `@Shadin` (own changes only; upstream attribution retained)
+**Custom modifications:** `@Shadin` (own changes only; upstream attribution retained)  
+**Last updated:** 2026-12-22
 
 ## Project overview
 
@@ -22,7 +23,7 @@ The following are historical decisions, not a complete inventory of either upstr
 
 **Added or refined by `@Shadin`:** ECM/BCM/ABS diagnostics, DTC logging, DNA Memory, Reverse Mute, menu and display consistency, RAM optimizations, ignition-guarded display operation and first-boot FAT initialization.
 
-**Not integrated or deliberately left unchanged:** Netzmark IBS hack (unreliable in tests), unevaluated HSE changes, Gaucho's alternative PDC/Park Mute implementation (Netzmark's works), optional brake-pedal/Max Hold additions, the reviewed 4WD improvement (not needed for this RWD configuration), and Netzmark Full Sniffer/debug extensions (discarded; original Sniffer retained). These decisions do not imply that every historical upstream feature is absent from the present firmware.
+**Not integrated or deliberately left unchanged:** Netzmark IBS hack (unreliable in tests), unevaluated HSE changes, Gaucho's alternative PDC/Park Mute implementation (Netzmark's works), optional brake-pedal forwarding and Park Mute control additions (the read-only brake travel display was integrated later), the reviewed 4WD improvement (not needed for this RWD configuration), and Netzmark Full Sniffer/debug extensions (discarded; original Sniffer retained). These decisions do not imply that every historical upstream feature is absent from the present firmware.
 
 ## Current functionality
 
@@ -41,6 +42,12 @@ The following are historical decisions, not a complete inventory of either upstr
 - **Smart Disable Start/Stop** acts once after the first engine start in a genuine ignition cycle. Subsequent manual Start/Stop choices are respected until the next ignition cycle.
 - Existing Netzmark Front Park Mute, ACC-related behavior, HU Text Restore and other previously accepted functions are retained.
 
+### UDS parameters and communication (v3.10.7.0)
+
+- Both display variants use a single UDS parameter table in `uds_parameters_large.c`, with separate menu page definitions.
+- Signed UDS values, read-only brake pedal percentage, Max Hold and consistent Misfire and DPF regeneration displays are supported. GPF/DPF clogging (55) and rail pressure (83) are confirmed to work on the gasoline test vehicle.
+- Selected Gaucho communication fixes are integrated while retaining the existing local diagnostic and vehicle feature logic. Vehicle verification passed for the tested scope; negative UDS values, the small-display hardware path and diesel-specific displays remain host-tested only.
+
 ### Menus, display and power
 
 - The 18/30 display paths, UDS parameter navigation and menu labels are retained and corrected where necessary.
@@ -49,9 +56,8 @@ The following are historical decisions, not a complete inventory of either upstr
 - The former RPM-triggered 39-second Audio Text clearing was removed. Dashboard/UDS periodic transmissions require fresh ignition and RFHUB RUN information, allowing Start/Stop display persistence without keeping the vehicle awake after ignition OFF.
 - The USB-powered Canable configuration retains `DISABLE_LOW_CONSUME`; UCAN-specific power handling is not reused blindly.
 
-- In v3.9.5.0, the main menu contains Parameters, Features and Settings. Settings contains Exit, Parameters setup and Features setup.
-- Immobilizer is located immediately after Seatbelt in Parameters, with its complete original functionality retained.
-- Within Settings, long OK returns one level; in setup menus it saves changes and preserves the selected position for re-entry. Explicit Save&Exit returns to the Save&Exit position. Settings opens at Exit. Parameters and Features retain their original button handling. Long OK in the main menu exits BACCAble.
+- The previous verified v3.9.5.0 hierarchy has Parameters, Features and Settings, with Immobilizer after Seatbelt in Parameters. The current v3.10.7.0 release instead uses the preferred FLAT IMMO layout: Parameters menu, Settings menu, enabled former Features entries in their original order, and Immobilizer at the end of the main menu.
+- Settings contains Exit, Parameters setup and Features setup. Long OK returns one level in Settings; within either setup menu it saves changes and preserves the selected position for re-entry. Explicit Save&Exit returns to its own position on re-entry. Settings opens at Exit. Existing parameter navigation and feature-specific button handling are retained; long OK at the main-menu banner exits BACCAble.
 
 ## Development history
 
@@ -113,23 +119,9 @@ Integrated Gaucho commit `495d72a` (upstream V.3.9.4): count consecutive USB int
 - Replace stale `timerTest` builder paths with per-configuration project-local build paths and remove its stale project reference; align the CubeMX project name and file name with baccable.ioc. All C1/C2/BH configurations are retained.
 - C1/C2/BH STM32CubeIDE builds passed on 2026-11-24 after the MODE SENSE WP-bit addition; corresponding ELF/MAP outputs are present. Targeted C2/BH VERSION.TXT, Windows write protection and DTC log tests passed. Raw reserved-sector masking was source-checked only. Source attribution comments were updated without changing executable code. The earlier physical Flash write guard is retained and marked in diskio.c.
 
-### Full Charge research branch (suspended, 2026-12-20)
-
-Experimental Full Charge development and vehicle testing are suspended until substantive new technical information is received from Netzmark. The experimental FC code and debug pages are excluded from the normal firmware branch. No active SoC manipulation is included. Normal development resumed from v3.9.4.2 VERIFIED.
-
-### v3.9.5.0 – Menu Restructure (VEHICLE VERIFIED, @Shadin)
-
-- Introduced the Parameters, Features and Settings main-menu hierarchy, moving both setup menus under Settings.
-- Relocated the complete Immobilizer menu item after Seatbelt in Parameters without changing its control or persistence behavior.
-- Added context-sensitive long OK navigation and retained explicit Exit and Save&Exit entries. Setup position is preserved after long OK; explicit Save&Exit returns to its own position on re-entry.
-- Preserved personal `user_config.h`, C1/C2/BH compatibility, both display paths and the Pump Force disabled default.
-- User-reported STM32CubeIDE builds: 4/4 PASS (C1, C2, BH with user_config, and ReleaseCANable).
-- Vehicle verification on 2026-12-20: 10/10 PASS, 0 FAIL, 0 SKIP: startup/main menu, Parameters, Immobilizer, Features, Settings, both setup menus, BACCAble exit, configuration persistence and vehicle sleep. Memory usage comparison remains undocumented.
-
 ### v3.9.5.0 – FLAT / FLAT IMMO (experimental alternatives)
 
 The FLAT variant removes the separate Features submenu and places its enabled functions directly in the main menu in their original order. Parameters and Settings are renamed Parameters menu and Settings menu. FLAT IMMO additionally moves the complete Immobilizer item from Parameters to the end of the main menu. Disabled features remain hidden; feature-specific button handling and Settings navigation are retained by design.
-
 FLAT IMMO main-menu order (subject to feature availability):
 
 1. BACCAble v3.9.5.0
@@ -147,7 +139,17 @@ FLAT IMMO main-menu order (subject to feature availability):
 13. Reset statistics
 14. Immobilizer ON / OFF
 
-Both alternatives are retained separately. FLAT IMMO is the preferred layout, but remains PREBUILD pending explicit build and vehicle-test confirmation. The displayed version is still v3.9.5.0. The proposed v3.9.5.1 release and reference promotion are conditional on successful verification; v3.9.5.0 Menu Restructure remains the verified reference until then.
+Added context-sensitive long OK navigation and retained explicit Exit and Save&Exit entries. Setup position is preserved after long OK; explicit Save&Exit returns to its own position on re-entry.
+Both alternatives are retained separately. The standalone FLAT variants display v3.9.5.0 and have no separately reported build or vehicle-test results. The proposed v3.9.5.1 release was superseded by v3.10.7.0, which adopts the preferred FLAT IMMO layout and has passed vehicle verification.
+
+### v3.10.7.0 – Selective Gaucho V.3.10.7 integration (VEHICLE VERIFIED)
+
+- Adopted the FLAT IMMO menu layout, with Immobilizer at the end of the main menu.
+- Integrated Gaucho's signed UDS value correction, UART TX storm protection, DYNO state synchronization and reverse-gear bitmask fix, preserving the existing ABS diagnostics and Netzmark Park Mute logic.
+- Added Gaucho's read-only brake pedal percentage (ID 18) with Max Hold support.
+- Unified UDS parameter definitions in `uds_parameters_large.c` for both display sizes (`@Shadin`), retaining display-specific menus, existing Flash selections and gasoline-compatible GPF/rail pressure parameters.
+- Corrected DPF regeneration enum handling, percentage formatting and display widths; added a four-cylinder Misfire page with two characters per cylinder on the small display (`@Shadin`).
+- Final Stage F3: 4/4 builds passed (24/24 across the tested cumulative stages). Vehicle verification on 2026-12-22: 20 PASS, 0 FAIL, 1 SKIP (negative UDS values). Small-display hardware and diesel-specific display behavior remain host-tested only. Accepted as the new verified reference for the tested scope.
 
 ## Files in this archive
 
@@ -163,6 +165,7 @@ Both alternatives are retained separately. FLAT IMMO is the preferred layout, bu
 - Mark own changes with English `@Shadin` comments at function or block level; retain Gaucho and Netzmark attribution without claiming upstream code. Keep Pump Force disabled.
 - Do not reopen closed topics without a new requirement.
 - Keep firmware version strings free of `-dev`; track verification separately.
-- Keep BUILD PASS and VEHICLE VERIFIED separate; provide a complete STM32CubeIDE ZIP and patch/diff for firmware changes.
+- Keep BUILD PASS and VEHICLE VERIFIED separate; report host tests separately and provide a complete STM32CubeIDE ZIP and patch/diff for firmware changes.
+- Maintain a single shared UDS parameter definition in `uds_parameters_large.c`; keep display-specific page definitions separate and check ID mappings, grouped parameters, cache, Max Hold and Flash compatibility when adding or changing parameters.
 - Record future release changes in this file rather than creating additional version-specific Markdown documents.
 

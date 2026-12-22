@@ -107,18 +107,18 @@ SendQueue *tx_queue = &queue_instance;
 static volatile uint8_t uart2_direct_tx_owned = 0u;
 #if defined(C1baccable) || defined(C2baccable) || defined(BHbaccable)
 static uint8_t uart2_tx_snapshot[UART_BUFFER_SIZE];
-static uint8_t uart2_hal_tx_start(const uint8_t *source) {
-    uint8_t started = 0u;
-    uint32_t mask = __get_PRIMASK();
-    __disable_irq();
-    if (!uart2_direct_tx_owned && __HAL_UART_GET_FLAG(&huart2, UART_FLAG_TC) &&
-        (huart2.State == HAL_UART_STATE_READY || huart2.State == HAL_UART_STATE_BUSY_RX)) {
-        memcpy(uart2_tx_snapshot, source, UART_BUFFER_SIZE);
-        started = (HAL_UART_Transmit_IT(&huart2, uart2_tx_snapshot, UART_BUFFER_SIZE) == HAL_OK);
-    }
-    __set_PRIMASK(mask);
-    return started;
+/* 0: idle, 1: queued HAL TX, 2: aborted TX draining the loaded bytes. */
+static volatile uint8_t uart2_queued_tx_active = 0u;
+#if defined(C1baccable)
+static volatile uint8_t uart2_abs_tx_done = 0u;
+static void uart2_note_abs_tx_done(void) {
+    if (uart2_tx_snapshot[0] == C2BusID &&
+        (uart2_tx_snapshot[1] == C2cmdAbsFaultsStart || uart2_tx_snapshot[1] == C2cmdAbsFaultsGet))
+        uart2_abs_tx_done = 1u;
 }
+#endif
+static void uart2_receiver_on(void);
+static uint8_t uart2_hal_tx_start(void);
 #endif /* C1baccable || C2baccable || BHbaccable */
 
 
@@ -637,6 +637,14 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart){
 	if (huart->Instance == USART2){
         //message sent. what do we do?
     	onboardLed_blue_on(); //successfully sent
+#if defined(C1baccable) || defined(C2baccable) || defined(BHbaccable)
+        /* @Shadin: Gaucho UART TX storm fix: no local RX echo during TX. */
+#if defined(C1baccable)
+        if (uart2_queued_tx_active == 1u) uart2_note_abs_tx_done();
+#endif
+        uart2_queued_tx_active = 0u;
+        uart2_receiver_on();
+#endif
     }
 
 	#if defined(C1baccable)
@@ -675,6 +683,64 @@ static uint8_t uart_rx_reset_idle(UART_HandleTypeDef *huart) {
     huart->State = HAL_UART_STATE_READY;
     return 1u;
 }
+
+#if defined(C1baccable) || defined(C2baccable) || defined(BHbaccable)
+/* uart tx storm fix 11/10/2026 (Gaucho): suppress single-wire TX echo.
+ * @Shadin: Keep the stable TX snapshot, atomic FIFO removal, ELM ownership
+ * and the existing ABS transaction protocol. Re-acquire RX framing after TX. */
+static void uart2_receiver_on(void) {
+    __HAL_UART_CLEAR_FLAG(&huart2, UART_CLEAR_FEF | UART_CLEAR_NEF | UART_CLEAR_OREF | UART_CLEAR_PEF);
+    __HAL_UART_FLUSH_DRREGISTER(&huart2);
+    SET_BIT(huart2.Instance->CR1, USART_CR1_RE);
+    syncObtained = 0u;
+    huart2.ErrorCode = HAL_UART_ERROR_NONE;
+    if (!lowConsumeIsActive && huart2.State == HAL_UART_STATE_READY)
+        (void)HAL_UART_Receive_IT(&huart2, &rxBuffer[0], 1);
+}
+
+static uint8_t uart2_hal_tx_start(void) {
+    uint8_t started = 0u;
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    if (tx_queue->count && !uart2_direct_tx_owned && !uart2_queued_tx_active &&
+#if defined(C1baccable)
+        !uart2_abs_tx_done &&
+#endif
+        __HAL_UART_GET_FLAG(&huart2, UART_FLAG_TC) &&
+        (huart2.State == HAL_UART_STATE_READY || huart2.State == HAL_UART_STATE_BUSY_RX)) {
+        memcpy(uart2_tx_snapshot, tx_queue->tx_buffer[tx_queue->head], UART_BUFFER_SIZE);
+        if (uart_rx_reset_idle(&huart2)) {
+            CLEAR_BIT(huart2.Instance->CR1, USART_CR1_RE);
+            SET_BIT(huart2.Instance->CR1, USART_CR1_TE);
+            __HAL_UART_CLEAR_FLAG(&huart2, UART_CLEAR_FEF | UART_CLEAR_NEF | UART_CLEAR_OREF | UART_CLEAR_PEF);
+            __HAL_UART_FLUSH_DRREGISTER(&huart2);
+            if (HAL_UART_Transmit_IT(&huart2, uart2_tx_snapshot, UART_BUFFER_SIZE) == HAL_OK) {
+                uart2_queued_tx_active = 1u;
+                tx_queue->head = (tx_queue->head + 1u) % QUEUE_SIZE;
+                tx_queue->count--;
+                started = 1u;
+            } else {
+                uart2_receiver_on();
+            }
+        }
+    }
+    __set_PRIMASK(mask);
+    return started;
+}
+
+/* @Shadin: Requeue the immutable snapshot, not an already reusable FIFO slot.
+ * The caller has stopped TX interrupts; the current HAL IRQ is the producer. */
+static void uart2_retry_snapshot(void) {
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    if (tx_queue->count < QUEUE_SIZE) {
+        tx_queue->head = (tx_queue->head + QUEUE_SIZE - 1u) % QUEUE_SIZE;
+        memcpy(tx_queue->tx_buffer[tx_queue->head], uart2_tx_snapshot, UART_BUFFER_SIZE);
+        tx_queue->count++;
+    }
+    __set_PRIMASK(mask);
+}
+#endif
 
 //wake up serial line after pause
 void restartUart(UART_HandleTypeDef *huart){
@@ -800,6 +866,50 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart){
 	}
 
 	*/
+    /* uart tx storm fix 11/10/2026 (Gaucho): the legacy HAL can set READY
+     * on RX error while leaving TXE/TC enabled, causing an IRQ storm.
+     * @Shadin: Retry only if bytes were not all loaded; let already loaded
+     * bytes drain before enabling RX, and do not duplicate complete commands. */
+    if (huart->Instance->CR1 & (USART_CR1_TXEIE | USART_CR1_TCIE)) {
+        uint8_t incomplete = huart->TxXferCount != 0u;
+        __HAL_UART_DISABLE_IT(huart, UART_IT_TXE);
+        __HAL_UART_DISABLE_IT(huart, UART_IT_TC);
+#if defined(C1baccable) || defined(C2baccable) || defined(BHbaccable)
+        if (huart->Instance == USART2 && uart2_queued_tx_active) {
+            if (uart2_queued_tx_active == 1u) {
+                if (incomplete) uart2_retry_snapshot();
+#if defined(C1baccable)
+                else uart2_note_abs_tx_done();
+#endif
+            }
+            uart2_queued_tx_active = 2u;
+            pauseUart(huart);
+            __HAL_UART_DISABLE_IT(huart, UART_IT_PE);
+            huart->ErrorCode = HAL_UART_ERROR_NONE;
+            huart->TxXferCount = 0u;
+            huart->TxXferSize = 0u;
+            huart->pTxBuffPtr = NULL;
+            if (!__HAL_UART_GET_FLAG(huart, UART_FLAG_TC)) {
+                /* Only TC may fire now; the normal completion callback restores RX. */
+                huart->State = HAL_UART_STATE_BUSY_TX;
+                __HAL_UART_ENABLE_IT(huart, UART_IT_TC);
+            } else {
+                uart2_queued_tx_active = 0u;
+                huart->State = HAL_UART_STATE_READY;
+                uart2_receiver_on();
+            }
+            return;
+        }
+#else
+        (void)incomplete;
+#endif
+#if defined(C1baccable)
+        if (huart->Instance == USART1) {
+            CLEAR_BIT(huart1.Instance->CR1, USART_CR1_TE);
+            SET_BIT(huart1.Instance->CR1, USART_CR1_RE);
+        }
+#endif
+    }
 	pauseUart(huart);
 	if ((lowConsumeIsActive==0) || (huart->Instance == USART1)) restartUart(huart);
 
@@ -960,11 +1070,27 @@ void addToUARTSendQueueDuringInterrupt(const uint8_t *data, size_t length) {
 
 #endif
 
+#if defined(C1baccable)
+/* @Shadin: A partial TX retry must not consume the ABS in-flight flag.
+ * Commit a completed frame in the main loop, before ABS polling. */
+static void uart2_commit_abs_tx(void) {
+    if (uart2_abs_tx_done) {
+        uint32_t mask = __get_PRIMASK();
+        __disable_irq();
+        abs_c1_service_tx_started(uart2_tx_snapshot[1], uart2_tx_snapshot[2],
+                                   uart2_tx_snapshot[3], currentTime);
+        uart2_abs_tx_done = 0u;
+        __set_PRIMASK(mask);
+    }
+}
+#endif
+
 void processUART(void) {
 
 	if(currentTime<TIMING__ALL___SERIAL_IGNORE_WINDOW_MS) return;  //too early
 
 	#if(defined(C1baccable))
+        uart2_commit_abs_tx();
 		if(lowConsumeIsActive)  return; //other chips are under reset, avoid to send messages   //|| (allProcessorsWakeupTime<TIMING__C1____DELAY_BEFORE_SERIAL_PROCESS_AFTER_OTHER_CHIP_WAKE_MS))
 		/* Only schedule ABS UART traffic when normal C1 UART processing is allowed. */
 		abs_c1_service_poll(currentTime);
@@ -999,12 +1125,8 @@ void processUART(void) {
 
 			if( __HAL_UART_GET_FLAG(&huart2, UART_FLAG_TC) ){ //&& ((huart2.State == HAL_UART_STATE_READY || huart2.State == HAL_UART_STATE_BUSY_RX))
 				if(tx_queue->tx_buffer[tx_queue->head][1]==C1cmdLaneSingleTap) onboardLed_red_on(); //just for test
-				if (uart2_hal_tx_start(tx_queue->tx_buffer[tx_queue->head])){
-
-					// update head index in a circular way
-					tx_queue->head = (tx_queue->head + 1) % QUEUE_SIZE;
-					tx_queue->count--;
-					//onboardLed_blue_on();
+				if (uart2_hal_tx_start()){
+                    // FIFO removal is atomic inside uart2_hal_tx_start().
 				}else{
 					onboardLed_red_on();
 				}
@@ -1018,6 +1140,8 @@ void processUART(void) {
 	#if defined(C1baccable)
         /* Drop only obsolete ABS commands at the queue head. Do not touch
            non-ABS traffic or reorder the shared FIFO. */
+        uint32_t queue_mask = __get_PRIMASK();
+        __disable_irq();
         while (tx_queue->count != 0u &&
                tx_queue->tx_buffer[tx_queue->head][0] == C2BusID &&
                (tx_queue->tx_buffer[tx_queue->head][1] == C2cmdAbsFaultsStart ||
@@ -1028,22 +1152,16 @@ void processUART(void) {
             tx_queue->head = (tx_queue->head + 1u) % QUEUE_SIZE;
             tx_queue->count--;
         }
+        __set_PRIMASK(queue_mask);
         if (tx_queue->count == 0u) return;
 
     	if(currentTime-last_sent_serial_msg_time>TIMING__C1____SERIAL_TIMEOUT_REPLY_MS){ //each 250msec send a message (so that we left the time to receiver to reply)
 			last_sent_serial_msg_time=currentTime;
 			if( __HAL_UART_GET_FLAG(&huart2, UART_FLAG_TC) ){ //&& ((huart2.State == HAL_UART_STATE_READY || huart2.State == HAL_UART_STATE_BUSY_RX))
-				if (uart2_hal_tx_start(tx_queue->tx_buffer[tx_queue->head])){
-                if (tx_queue->tx_buffer[tx_queue->head][0] == C2BusID &&
-                    (tx_queue->tx_buffer[tx_queue->head][1] == C2cmdAbsFaultsStart ||
-                     tx_queue->tx_buffer[tx_queue->head][1] == C2cmdAbsFaultsGet)) {
-                    abs_c1_service_tx_started(tx_queue->tx_buffer[tx_queue->head][1],
-                        tx_queue->tx_buffer[tx_queue->head][2],
-                        tx_queue->tx_buffer[tx_queue->head][3], currentTime);
-                }
-                
-					//save time
-					switch(tx_queue->tx_buffer[tx_queue->head][0]){
+				if (uart2_hal_tx_start()){
+                    // @Shadin: Use the immutable sent frame, not the next FIFO head.
+                    //save time
+					switch(uart2_tx_snapshot[0]){
 						case C2BusID:
 						case C2_Bh_BusID: //only C2 is allowed to reply when this msg is received
 						case AllResetFaults: //only C2 is allowed to reply when this msg is received
@@ -1058,9 +1176,6 @@ void processUART(void) {
 						default:
 					}
 
-					// update head index in a circular way
-					tx_queue->head = (tx_queue->head + 1) % QUEUE_SIZE;
-					tx_queue->count--;
 				}else{
 					onboardLed_red_on();
 

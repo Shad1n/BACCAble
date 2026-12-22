@@ -271,10 +271,7 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
      * */
     float uds_values_cache[MAX_UDS_PARAMS] = {0.0f};
 
-    /* Standard type fallback array matching header declaration with UDS_STOP_ID guard */
-    const uds_params_group_element uds_params_groups_array[] = {
-        { 200, {0, 0, 0, 0} }
-    };
+    /* @Shadin: The group map is shared in uds_parameters_large.c. */
 #endif
 #endif
     /* @netzmark: END */
@@ -2209,10 +2206,12 @@ if (baccableDashboardMenuVisible &&
 			case 17://Pedal current Map
 				return currentSchizzaforteMap;
 				break;
-			case 18://get byte0 of 41A
+			case 18: /* @Shadin: Gaucho read-only brake travel. */
+				return brakeTravelStatus;
+			case 19: // @Shadin: match shared table ID for raw byte 2 of 0x41A
 				return (float)last_41A_raw_data[2];		// RAW Byte 2 - @netzmark: IBS behaviour testing reasons
 				break;
-			case 19: //get byte1 of 41A
+			case 20: // @Shadin: match shared table ID for raw byte 3 of 0x41A
 				return (float)last_41A_raw_data[3];		// RAW Byte 3 - @netzmark: IBS behaviour testing reasons
 			    break;
 			default:
@@ -2399,6 +2398,13 @@ if (baccableDashboardMenuVisible &&
 	                switch(rId) {
 	                    case 0x17: // Gear
 	                        if (i < 63) result[i++] = ((uint8_t)valToPrint < 11) ? gearArray[(uint8_t)valToPrint] : '-';
+	                        break;
+	                    case 0x19: // DPF regeneration type (Gaucho enum mapping)
+	                        { /* @Shadin: Restore the enum in the active shared formatter. */
+	                            uint8_t regen = (isfinite(valToPrint) && valToPrint >= 0.0f && valToPrint <= 6.0f)
+	                                            ? (uint8_t)valToPrint : 7u;
+	                            for (const char* q = dpfRegenEnumStrings[regen]; *q && i < 63; q++) result[i++] = *q;
+	                        }
 	                        break;
 	                    case 0x1E: // Seatbelt
 	                        {
@@ -2667,8 +2673,8 @@ if (baccableDashboardMenuVisible &&
  
 	uint8_t saveShownParamsOnflash(){
 		/* @Shadin: Keep the original halfword-per-4-bytes Flash layout.
-		 * Only active UDS menu bits are written (48/56 for 18-char, 51/54 for
-		 * 30-char display: 3 or 4 halfwords).
+		 * Only active UDS menu bits are written (50/57 for 18-char, 52/55 for
+		 * 30-char display: 4 halfwords).
 		 * Zero-initialize the packed words; the unwritten tail remains erased. */
 		uint16_t params[(sizeof(shownParamsArray) + 15u) / 16u] = {0};
 		size_t bitsToSave = total_pages_in_params_setup_dashboard_menu;
@@ -3077,13 +3083,16 @@ if (baccableDashboardMenuVisible &&
 	}
  
 	uint8_t getParamIndexFromReqId(uint32_t searchedReqId){
+		/* @Shadin: Virtual groups use IDs >= 200, not single-table indices. */
  
 		for (uint8_t i=0;i<total_pages_in_params_setup_dashboard_menu;i++){
-			if(single_uds_params_array[uds_params_array[function_is_diesel_enabled][i].udsParamId[0]].reqId==searchedReqId) return i;
+			uint8_t paramId = uds_params_array[function_is_diesel_enabled][i].udsParamId[0];
+			if(paramId < MAX_UDS_PARAMS && single_uds_params_array[paramId].reqId==searchedReqId) return i;
 		}
 		//if not found, search it in second param
 		for (uint8_t i=0;i<total_pages_in_params_setup_dashboard_menu;i++){
-			if(single_uds_params_array[uds_params_array[function_is_diesel_enabled][i].udsParamId[1]].reqId==searchedReqId) return i;
+			uint8_t paramId = uds_params_array[function_is_diesel_enabled][i].udsParamId[1];
+			if(paramId < MAX_UDS_PARAMS && single_uds_params_array[paramId].reqId==searchedReqId) return i;
 		}
 		return 0; //means not found, or param0 (it could be an exception)
 	}

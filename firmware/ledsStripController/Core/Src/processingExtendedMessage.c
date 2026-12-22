@@ -605,8 +605,10 @@ if (baccableDashboardMenuVisible && dashboard_menu_indent_level == 1 && main_das
                 }
 
                 // --- 4. CALCULATION & STORAGE ---
-                tmpVal += single_uds_params_array[currentId].replyValOffset;
-                float finalVal = (float)tmpVal * single_uds_params_array[currentId].replyScale;
+                // @Shadin: Adapt Gaucho V.3.10.7 signed UDS offset fix to the shared cache path.
+                // Current parameter tables use at most three raw bytes, so int32_t is sufficient.
+                int32_t signedVal = (int32_t)tmpVal + single_uds_params_array[currentId].replyValOffset;
+                float finalVal = (float)signedVal * single_uds_params_array[currentId].replyScale;
                 finalVal += single_uds_params_array[currentId].replyScaleOffset;
 
                 // --- 5. INTEGRATED MAX HOLD LOGIC (Netzmark Dynamic Core Adaptation) ---
