@@ -8,6 +8,54 @@
 #include "processingStandardMessage.h"
 #include "functions_Common.h" /* @Shadin: vehicle-date validation for BH journal */
 
+#if defined(C2baccable)
+/* @Shadin: retain Netzmark pressure and button simulation. Gaucho documents
+ * 0x116 byte 4 as four two-bit wheel rotation states (zero = steady).
+ * Require fresh inputs and sustained standstill; unknown is not stationary. */
+static uint32_t pmWheelTime, pmStillSince, pmBrakeTime, pmLedTime, pmAlarmTime, pmGearTime;
+static uint32_t pmReverseSince, pmShotTime;
+static uint8_t pmWheelValid, pmStill, pmBrakeValid, pmPressure, pmLedValid;
+static uint8_t pmAlarmValid, pmGearValid, pmReverse, pmPending, pmAttempted;
+
+void parkMuteEvaluate(void){
+    uint32_t now = currentTime;
+    uint8_t stationary = pmWheelValid && pmStill && now-pmWheelTime <= 150u && now-pmStillSince >= 300u;
+    uint8_t brakeFresh = pmBrakeValid && now-pmBrakeTime <= 250u;
+    uint8_t gearFresh = pmGearValid && now-pmGearTime <= 250u;
+    uint8_t ledFresh = pmLedValid && now-pmLedTime <= 2500u;
+    uint8_t alarmFresh = pmAlarmValid && now-pmAlarmTime <= 500u;
+    if(gearFresh && reverseGearActive == 1){
+        if(!pmReverse){ pmReverse=1; pmReverseSince=now; }
+    }else pmReverse=0;
+    if(requestToTogglePDC) return;
+    if(!stationary || !brakeFresh || pmPressure<=0x10 || !alarmFresh || !pdc_is_beeping) pmAttempted=0;
+    /* Wait for a new LED report after the button shot, never blindly retry. */
+    if(pmPending){
+        if(ledFresh && (int32_t)(pmLedTime-pmShotTime)>50 && now-pmShotTime>=60u){
+            pdc_auto_disabled = (pmPending==1 && pdc_state_disabled==1);
+            pmPending=0;
+        }else if(now-pmShotTime>3000u){
+            /* Do not claim ownership of an unconfirmed button action. */
+            pmPending=0;
+        }else return;
+    }
+    if(!ledFresh) return;
+    if(pdc_auto_disabled){
+        if(!pdc_state_disabled){ pdc_auto_disabled=0; return; }
+        /* Gaucho reverse correction: allow OEM 500 ms to restore PDC. */
+        if(pmReverse && now-pmReverseSince<500u) return;
+        if(!parkSensorsMuteFunctionEnabled || !stationary || !brakeFresh || !gearFresh || reverseGearActive!=0 || pmPressure<0x10){
+            requestToTogglePDC=1; pmPending=2; pmShotTime=now; pdc_auto_disabled=0;
+        }
+        return;
+    }
+    if(parkSensorsMuteFunctionEnabled && stationary && brakeFresh && gearFresh && alarmFresh &&
+       reverseGearActive==0 && pmPressure>0x10 && pdc_is_beeping && !pdc_state_disabled && !pmAttempted){
+        requestToTogglePDC=1; pmPending=1; pmShotTime=now; pmAttempted=1;
+    }
+}
+#endif
+
 void processingStandardMessage(){
 	#if defined(C1baccable)
 		if(function_route_msg_enabled==1){
@@ -91,6 +139,10 @@ void processingStandardMessage(){
 
 		case 0x000000FC:
 			processingMessage0x000000FC();
+#if defined(C2baccable)
+            pmGearValid=rx_msg_header.DLC>=4 && rx_msg_header.RTR==CAN_RTR_DATA;
+            if(pmGearValid) pmGearTime=currentTime;
+#endif
 			break;
 		case 0x00000101:
 			#if defined(C1baccable)
@@ -166,31 +218,17 @@ void processingStandardMessage(){
 				}
 			#endif
 			break;
-			//@netzmark 0x116 test
-		case 0x00000116:
-		    #if defined(C2baccable)
-		        static uint8_t previous_D0 = 0;
-		        static uint8_t is_first_run = 1;
-		        static uint32_t last_change_time = 0;
-
-		        if (is_first_run) {
-		            previous_D0 = rx_msg_data[0];
-		            is_first_run = 0;
-		        } else {
-		            if (rx_msg_data[0] != previous_D0) {
-		                last_change_time = currentTime;
-		                previous_D0 = rx_msg_data[0];
-		                vehicle_is_moving = 1;
-		            }
-
-		            if (vehicle_is_moving == 1 && (currentTime - last_change_time >= 300)) {
-		                vehicle_is_moving = 0;
-		            }
-		            // C2 movement detection is retained; do not use the red LED
-		            // for movement indication (reserved for diagnostics).
-		        }
-		    #endif
-		    break;
+        case 0x00000116:
+#if defined(C2baccable)
+            if(rx_msg_header.DLC>=5 && rx_msg_header.RTR==CAN_RTR_DATA){
+                uint32_t now=currentTime;
+                uint8_t still=rx_msg_data[4]==0;
+                if(!pmWheelValid || !pmStill || !still || now-pmWheelTime>150u) pmStillSince=now;
+                pmWheelTime=now; pmWheelValid=1; pmStill=still;
+                vehicle_is_moving=!still;
+            }else pmWheelValid=0;
+#endif
+            break;
 
 		case 0x00000192:
 			#if defined(C1baccable)
@@ -281,61 +319,15 @@ void processingStandardMessage(){
 //			#endif
 //			break;
 
-			// ID: 0x000001F5 - PDC disable/enable logic
-			// requestToTogglePDC is placed in functions_C2baccable.c
-		case 0x000001F5:
-		#if defined(C2baccable)
-			if(parkSensorsMuteFunctionEnabled && rx_msg_header.DLC >= 5){
-			    uint8_t currentPressure = rx_msg_data[4];
+        // @netzmark: PDC brake pressure, byte 4; @Shadin: cache for periodic evaluation.
+        case 0x000001F5:
+#if defined(C2baccable)
+            if(rx_msg_header.DLC>=5 && rx_msg_header.RTR==CAN_RTR_DATA){
+                pmPressure=rx_msg_data[4]; pmBrakeTime=currentTime; pmBrakeValid=1;
+            }else pmBrakeValid=0;
+#endif
+            break;
 
-			    // =========================================================================
-			    // --- Automated PDC disabler marker reseted ---
-			    // when Reverse gear is selected the car automatically enables disabled PDC system
-			    // =========================================================================
-			    if (reverseGearActive == 1 && pdc_auto_disabled == 1) {
-			        pdc_auto_disabled = 0;
-			        //onboardLed_blue_off();
-			    }
-			    // =========================================================================
-			    // --- DISABLE PDC ---
-			    // disable front PDC if the brake is pressed firmly enough and PDC system has detected something
-			    // we don't do it when the Reverse gear is selected
-			    // =========================================================================
-			    else if(currentPressure > 0x10) {
-			        if(reverseGearActive == 0 && pdc_is_beeping == 1 && pdc_auto_disabled == 0) {
-				        if (pdc_state_disabled == 0) {
-			                requestToTogglePDC = 1;
-			                pdc_auto_disabled = 1;
-			                //onboardLed_blue_on();
-			            }
-			        }
-			    }
-			    // =========================================================================
-			    // --- ENABLE PDC ---
-			    // re-enable front PDC if the brake is released and the car is able to make any move
-			    // =========================================================================
-			    else if(currentPressure < 0x10) { //I have left this threshold here to have ability to react on other level than for disable
-			        // we know it is not reverse Gear because of "if" of the function)
-			        // --- ENABLE PDC (if it was disabled automatically and the PDC system is really OFF)
-			        if(pdc_auto_disabled == 1 && pdc_state_disabled == 1) {
-			            requestToTogglePDC = 1;
-			            pdc_auto_disabled = 0;
-			            //onboardLed_blue_off();
-			        }
-			        // --- AUTOMATED PDC MARKER RESET (if the car enabled PDC automatically due to speed exceeding)
-			        else if (pdc_auto_disabled == 1 && pdc_state_disabled == 0) {
-			            pdc_auto_disabled = 0;
-			            //onboardLed_blue_off();
-			        }
-			    }
-			}
-		#endif
-		break;
-		//	// =========================================================================
-		//	// TOGGLE PDC SHOT (requestToTogglePDC) placed in functions_C2baccable.c
-		//	// =========================================================================
-			// @netzmark PDC auto disabler code - end
-		
 		case 0x0000001F7:
 			#if defined(C1baccable)
 				if(rx_msg_header.DLC>=4){
@@ -496,7 +488,9 @@ void processingStandardMessage(){
 			// ID: 0x000003E7 - PDC Alarms status (front sensors beeping
 		case 0x000003E7:
 			#if defined(C2baccable)
-				if(rx_msg_header.DLC >= 6){
+				pmAlarmValid=rx_msg_header.DLC>=6 && rx_msg_header.RTR==CAN_RTR_DATA;
+                if(pmAlarmValid){
+                    pmAlarmTime=currentTime;
 					// Check Byte 2 and Byte 3 for sound status (0x0A and 0xAA means total "silence" on PDC sensors)
 					//if(rx_msg_data[4] > 0x01 && rx_msg_data[5] > 0x00){ //typically 0x0100 means no alarms, and changes if some alarms at the front side
 					if(rx_msg_data[0] > 0x00){ //typically 0x00 means no alarms, and 0x40 means some alarms (or Reverse gear but we don't serve it while R)
@@ -694,19 +688,18 @@ void processingStandardMessage(){
 			// @netzmark PDC DISABLE code (pdcAutoDisable)- begin
 			// ID: 0x0000054A - Panel PDC Button/LED Status
 			case 0x0000054A:
-				#if defined(C2baccable)
-					if(rx_msg_header.DLC >= 4){
-						if(rx_msg_data[3] == 0x40) {
-							pdc_state_disabled = 1; // LED ON - PDC disabled
-							//onboardLed_red_on();
-						} else {
-							pdc_state_disabled = 0; // LED OFF - PDC enabled
-							//onboardLed_red_off();
-						}
-					}
-				#endif
-				break;
-		case 0x000005A0:
+#if defined(C2baccable)
+                    /* Gaucho: LED status is bits 7:6, not the entire byte. */
+                    pmLedValid=rx_msg_header.DLC>=4 && rx_msg_header.RTR==CAN_RTR_DATA;
+                    if(pmLedValid){
+                        uint8_t led=(rx_msg_data[3]>>6)&3u;
+                        pmLedValid=led!=3u;
+                        pdc_state_disabled=led==1u;
+                        pmLedTime=currentTime;
+                    }
+#endif
+                    break;
+        case 0x000005A0:
 			#if defined(BHbaccable)
 
 				//Lane button press on some giulias (most recent?) is only on BH, byte4, bit 0. it is sent once per second and on variation

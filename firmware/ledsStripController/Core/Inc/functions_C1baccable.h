@@ -15,6 +15,10 @@
 /* C1-only: init on power-on, tick from main loop after DNA state decoding.
  * tick returns 1 for BH restore request, 2 after persisted change, negative on error. */
 #if defined(C1baccable)
+/* @Shadin: Parameter Memory hooks; no Flash writes from menu/CAN handlers. */
+void parameterMemoryNoteSelection(void);
+void parameterMemoryPreparePage(void);
+void parameterMemoryNoteIgnitionOff(void);
 void dna_stageg_set_enabled(uint8_t enabled);
 int dna_stageg_dryrun_target(uint8_t *target);
 void dna_stageg_note_384(uint32_t millis);

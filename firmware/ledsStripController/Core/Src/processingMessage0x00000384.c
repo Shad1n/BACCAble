@@ -102,6 +102,7 @@ void stageg_ign_diag_check_timeouts(uint32_t now) {
         (uint32_t)(now - stageg_ign_last_1ef_ms) <= STAGEG_CAN_TIMEOUT_MS &&
         stageg_ign_live_rfhub != 0x08u) {
         ignition_nonrun_confirmed = 1u;
+        parameterMemoryNoteIgnitionOff(); /* @Shadin: Queue pending index save only. */
         stageg_ign_snapshot(8u); /* sustained non-RUN, not an ignition cycle */
     }
     /* Poll from normal C1 loop only; no CAN transmission or flash writes. */

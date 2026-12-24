@@ -156,6 +156,210 @@ int dna_journal_save(const dna_flash_ops *o,dna_journal_state *s,uint8_t mode) {
 
 /* @Shadin: End DNA Journal core. */
 
+/* @Shadin: Parameter Memory journal. Only the page index is persistent;
+ * no cross-version page identity or migration. Independent of DNA/config storage.
+ * Record: magic(2), sequence(4), index(2), complement(2), CRC(2), reserved(2), commit(2).
+ * Reuse the existing little-endian/CRC helpers; the DNA format and pages are unchanged.
+ */
+#define PM_PAGE_A 0x0801B800u
+#define PM_PAGE_B 0x0801C000u
+#define PM_PAGE_SIZE 2048u
+#define PM_SLOT_SIZE 16u
+#define PM_MAGIC 0x504Du
+#define PM_COMMIT 0xA55Au
+#define PM_SAVE_DELAY_MS 20000u
+#define PM_RETRY_DELAY_MS 5000u
+#define PM_NO_INDEX 0xFFu
+
+_Static_assert(PM_PAGE_A >= 0x08018000u && PM_PAGE_B == PM_PAGE_A + PM_PAGE_SIZE &&
+               PM_PAGE_B + PM_PAGE_SIZE <= 0x0801C800u,
+               "Parameter Memory must stay between the 96 KiB C1 image and Config Store");
+
+typedef struct {
+    uint32_t sequence, address;
+    uint8_t index;
+} pm_record;
+
+static int pm_in_pages(uint32_t address, size_t length) {
+    return length <= PM_PAGE_SIZE &&
+        ((address >= PM_PAGE_A && address <= PM_PAGE_A + PM_PAGE_SIZE - length) ||
+         (address >= PM_PAGE_B && address <= PM_PAGE_B + PM_PAGE_SIZE - length));
+}
+static int pm_read_record(const dna_flash_ops *ops, uint32_t addr, pm_record *record) {
+    uint8_t b[PM_SLOT_SIZE];
+    if (ops->read(addr, b, sizeof b)) return -1;
+    uint16_t index = shadin_dnaj_get16(b+6);
+    if (shadin_dnaj_get16(b)!=PM_MAGIC || shadin_dnaj_get16(b+14)!=PM_COMMIT ||
+        index>=PM_NO_INDEX || shadin_dnaj_get16(b+8)!=(uint16_t)(~index & 0xFFFFu) ||
+        shadin_dnaj_get16(b+10)!=shadin_dnaj_crc(b)) return 0;
+    record->index=(uint8_t)index;
+    record->sequence=shadin_dnaj_get32(b+2);
+    record->address=addr;
+    return 1;
+}
+static int pm_load(const dna_flash_ops *ops, pm_record *record) {
+    *record=(pm_record){.index=PM_NO_INDEX};
+    for (uint32_t addr=PM_PAGE_A; addr<PM_PAGE_B+PM_PAGE_SIZE; addr+=PM_SLOT_SIZE) {
+        pm_record next;
+        int result=pm_read_record(ops,addr,&next);
+        if (result<0) return -1;
+        if (result==1 && (!record->address || (int32_t)(next.sequence-record->sequence)>0))
+            *record=next;
+    }
+    return 0;
+}
+static int pm_blank(const dna_flash_ops *ops, uint32_t addr) {
+    uint8_t b[PM_SLOT_SIZE];
+    if (ops->read(addr,b,sizeof b)) return -1;
+    for (unsigned i=0;i<sizeof b;i++) if (b[i]!=0xFFu) return 0;
+    return 1;
+}
+static int pm_save(const dna_flash_ops *ops, uint8_t index) {
+    pm_record last;
+    if (index==PM_NO_INDEX || pm_load(ops,&last)) return -1;
+    if (last.address && last.index==index) return 0;
+    uint32_t page=last.address>=PM_PAGE_B ? PM_PAGE_B : PM_PAGE_A;
+    uint32_t start=last.address ? last.address+PM_SLOT_SIZE : PM_PAGE_A;
+    uint32_t end=last.address ? page+PM_PAGE_SIZE : PM_PAGE_B+PM_PAGE_SIZE;
+    uint32_t dest=0;
+    for (uint32_t addr=start;addr<end;addr+=PM_SLOT_SIZE) {
+        int blank=pm_blank(ops,addr);
+        if (blank<0) return -1;
+        if (blank) {dest=addr;break;}
+    }
+    if (!dest) {
+        /* Never erase the page holding the latest committed record. */
+        dest=page==PM_PAGE_A ? PM_PAGE_B : PM_PAGE_A;
+        /* A never-used page is already erased; avoid an unnecessary erase. */
+        for (uint32_t addr=dest;addr<dest+PM_PAGE_SIZE;addr+=PM_SLOT_SIZE) {
+            int blank=pm_blank(ops,addr);
+            if (blank<0) return -1;
+            if (!blank) {if (ops->erase_page(dest)) return -1;break;}
+        }
+    }
+    uint8_t b[PM_SLOT_SIZE];
+    memset(b,0xFF,sizeof b);
+    uint32_t seq=last.address ? last.sequence+1u : 1u;
+    b[0]=PM_MAGIC & 255u; b[1]=PM_MAGIC >> 8;
+    for (unsigned i=0;i<4;i++) b[2+i]=(uint8_t)(seq>>(8u*i));
+    b[6]=index; b[7]=0;
+    b[8]=(uint8_t)~index; b[9]=0xFFu;
+    uint16_t crc=shadin_dnaj_crc(b);
+    b[10]=(uint8_t)crc; b[11]=(uint8_t)(crc>>8);
+    for (unsigned i=0;i<12;i+=2) {
+        uint16_t word=shadin_dnaj_get16(b+i);
+        if (word!=0xFFFFu && ops->program_halfword(dest+i,word)) return -1;
+    }
+    if (ops->program_halfword(dest+14,PM_COMMIT)) return -1;
+    pm_record verify;
+    if (pm_read_record(ops,dest,&verify)!=1 || verify.sequence!=seq || verify.index!=index) return -1;
+    return 0;
+}
+/* @Shadin: End Parameter Memory journal core. */
+
+/* @Shadin: C1-only Flash adapter, independently bounded to the two PM pages. */
+static int pm_flash_read(uint32_t address, uint8_t *out, size_t length) {
+    if (!out || !pm_in_pages(address,length)) return -1;
+    memcpy(out,(const void *)(uintptr_t)address,length);
+    return 0;
+}
+static int pm_flash_program(uint32_t address,uint16_t value) {
+    if ((address&1u) || !pm_in_pages(address,2u)) return -1;
+    if (HAL_FLASH_Unlock()!=HAL_OK) return -1;
+    HAL_StatusTypeDef status=HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD,address,value);
+    HAL_FLASH_Lock();
+    return status==HAL_OK && *(volatile const uint16_t *)(uintptr_t)address==value ? 0 : -1;
+}
+static int pm_flash_erase(uint32_t address) {
+    if (address!=PM_PAGE_A && address!=PM_PAGE_B) return -1;
+    FLASH_EraseInitTypeDef erase={0};
+    uint32_t error=0;
+    erase.TypeErase=FLASH_TYPEERASE_PAGES;
+    erase.PageAddress=address;
+    erase.NbPages=1;
+    if (HAL_FLASH_Unlock()!=HAL_OK) return -1;
+    HAL_StatusTypeDef status=HAL_FLASHEx_Erase(&erase,&error);
+    HAL_FLASH_Lock();
+    if (status!=HAL_OK) return -1;
+    for (uint32_t i=0;i<PM_PAGE_SIZE;i+=2u)
+        if (*(volatile const uint16_t *)(uintptr_t)(address+i)!=0xFFFFu) return -1;
+    return 0;
+}
+static const dna_flash_ops pm_ops={pm_flash_read,pm_flash_program,pm_flash_erase};
+static uint8_t pm_available, pm_saved=PM_NO_INDEX, pm_candidate=PM_NO_INDEX;
+static uint8_t pm_pending, pm_flush, pm_restore_on_entry, pm_retry;
+static uint32_t pm_since;
+
+/* @Shadin: Validate only the page position. Do not remap IDs after firmware updates. */
+static uint8_t pm_visible(uint8_t index) {
+    return index<total_pages_in_params_setup_dashboard_menu && shownParamsArray[index];
+}
+static uint8_t pm_resolve(uint8_t index) {
+    if (index>=total_pages_in_params_setup_dashboard_menu) index=0;
+    return getNextVisibleParam(index);
+}
+static void parameterMemoryInit(void) {
+    /* Do not access the reserved region on hardware reporting insufficient Flash. */
+    if (*(volatile const uint16_t *)(uintptr_t)FLASHSIZE_BASE < 128u || FLASH_PAGE_SIZE!=PM_PAGE_SIZE) return;
+    pm_record record;
+    if (pm_load(&pm_ops,&record)) return;
+    pm_available=1;
+    if (record.address) pm_saved=record.index;
+    dashboardPageIndex=pm_resolve(pm_saved);
+    pm_candidate=dashboardPageIndex;
+}
+void parameterMemoryPreparePage(void) {
+    if (pm_restore_on_entry) {
+        dashboardPageIndex=pm_candidate;
+        pm_restore_on_entry=0;
+    }
+    dashboardPageIndex=pm_resolve(dashboardPageIndex);
+}
+/* Called only after a manual navigation event, never by Launch Assist. */
+void parameterMemoryNoteSelection(void) {
+    if (!pm_available || !pm_visible(dashboardPageIndex)) return;
+    if (dashboardPageIndex==pm_candidate) return;
+    pm_candidate=dashboardPageIndex;
+    pm_pending=pm_candidate!=pm_saved;
+    pm_flush=0;
+    pm_retry=0;
+    pm_since=currentTime;
+}
+void parameterMemoryNoteIgnitionOff(void) {
+    if (!pm_available) return;
+    pm_restore_on_entry=1;
+    if (pm_pending) pm_flush=1;
+}
+static void parameterMemoryService(void) {
+    if (!pm_available || !pm_pending || snifferInUse || elm327InUse) return;
+    if (!pm_visible(pm_candidate)) {pm_pending=0;pm_flush=0;return;}
+    uint32_t elapsed=(uint32_t)(currentTime-pm_since);
+    if (pm_retry && !pm_flush && elapsed<PM_RETRY_DELAY_MS) return;
+    if (!pm_retry && !pm_flush && baccableDashboardMenuVisible && dashboard_menu_indent_level==1 &&
+        main_dashboardPageIndex==1 && elapsed<PM_SAVE_DELAY_MS) {
+#ifndef DISABLE_LOW_CONSUME
+        /* Flush before the existing low-consume transition, without changing its timeout. */
+        if ((uint32_t)(currentTime-lastReceivedCanMsgTime)<=TIMING__C1____CAN_INACTIVITY_TIMEOUT_BEFORE_SLEEP_MS) return;
+#else
+        return;
+#endif
+    }
+#ifndef DISABLE_LOW_CONSUME
+    if (lowConsumeIsActive) return;
+#endif
+    if (pm_save(&pm_ops,pm_candidate)==0) {
+        pm_saved=pm_candidate;
+        pm_pending=0;
+        pm_flush=0;
+        pm_retry=0;
+    } else {
+        /* At most one delayed retry per selection; retain the last valid record. */
+        if (pm_retry) {pm_pending=0;pm_flush=0;}
+        else {pm_retry=1;pm_since=currentTime;}
+    }
+}
+
+
 
 /* @Shadin: Transactional C1 settings storage integrated from config_store.c.
  * Original storage behavior, Flash addresses, format and comments preserved.
@@ -342,6 +546,7 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
 		instructSlaveBoardsTriggerEnabled=1;
  
 		readShownParamsFromFlash();
+		parameterMemoryInit(); /* @Shadin: Restore after visibility settings are loaded. */
 	}
  
 	void setSchizzaforteMap(uint8_t map){
@@ -546,6 +751,7 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
 		// @Shadin: Stage G diagnostics: detect CAN silence while normal BACCAble is active.
 		// Passive RAM logging only; never sends CAN or writes flash.
 		stageg_ign_diag_check_timeouts(currentTime);
+		parameterMemoryService(); /* @Shadin: Deferred Flash work in the main loop. */
 		// @Shadin: Stage G: persistent restore, power-on armed on USB-powered Canable.
 		dna_stageg_set_enabled(dnaMemoryFunctionEnabled);
 		uint8_t stageg_target=0xFF;

@@ -306,6 +306,7 @@ void processingMessage0x000002FA(){
 										}
 
 										dashboardPageIndex=getNextVisibleParam(dashboardPageIndex);
+										parameterMemoryNoteSelection(); /* @Shadin */
 										//onboardLed_blue_on();
 										dashboardParamCouple[0]=NAN;//zeroize params
 										dashboardParamCouple[1]=NAN;//zeroize params
@@ -406,6 +407,7 @@ if(main_dashboardPageIndex==2 && faultsStateMachine==3 && faultsDTCcount>0){ //r
 												if(dashboardPageIndex>=total_pages_in_dashboard_menu_gasoline)  dashboardPageIndex=0; // make a rotative menu
 											}
 											dashboardPageIndex=getNextVisibleParam(dashboardPageIndex);
+										parameterMemoryNoteSelection(); /* @Shadin */
 												//onboardLed_blue_on();
 											dashboardParamCouple[0]=NAN;//zeroize params
 											dashboardParamCouple[1]=NAN;//zeroize params
@@ -471,6 +473,7 @@ if(main_dashboardPageIndex==2 && faultsStateMachine==3 && faultsDTCcount>0){ //r
 											if(dashboardPageIndex>=total_pages_in_dashboard_menu_gasoline)  dashboardPageIndex=total_pages_in_dashboard_menu_gasoline-1; // make a rotative menu
 										}
 										dashboardPageIndex=getPreviousVisibleParam(dashboardPageIndex);
+										parameterMemoryNoteSelection(); /* @Shadin */
 										//onboardLed_blue_on();
 										dashboardParamCouple[0]=NAN;//zeroize params
 										dashboardParamCouple[1]=NAN;//zeroize params
@@ -569,6 +572,7 @@ if(main_dashboardPageIndex==2 && faultsStateMachine==3 && faultsDTCcount>0){ //r
 												if(dashboardPageIndex>=total_pages_in_dashboard_menu_gasoline)  dashboardPageIndex=0; // stay at zero.
 											}
 											dashboardPageIndex=getPreviousVisibleParam(dashboardPageIndex);
+										parameterMemoryNoteSelection(); /* @Shadin */
 
 
 											//onboardLed_blue_on();
@@ -629,6 +633,7 @@ if(main_dashboardPageIndex==2 && faultsStateMachine==3 && faultsDTCcount>0){ //r
                                     sendMainDashboardPageToSlaveBaccable();
                                     break;
 								case 1: //show params
+									parameterMemoryPreparePage(); /* @Shadin */
 									dashboard_menu_indent_level++;
 									dashboardParamCouple[0]=NAN;//zeroize params
 									dashboardParamCouple[1]=NAN;//zeroize params
@@ -1021,6 +1026,8 @@ case 1: //{'[',' ',']','S','t','a','r','t','&','S','t','o','p'},
                                 dtcLogRequestClear();
                             } else {
                             baccableDashboardMenuVisible=!baccableDashboardMenuVisible; //toggle visualizazion of the menu
+                            if (baccableDashboardMenuVisible && dashboard_menu_indent_level==1 && main_dashboardPageIndex==1)
+                                parameterMemoryPreparePage(); /* @Shadin */
 
 							//LOG("Dashboard vis: %d\r\n", baccableDashboardMenuVisible);
 

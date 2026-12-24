@@ -5,7 +5,7 @@
  *      Author: GauchoHP
  */
 #include "functions_C2baccable.h"
-#include "functions_C2baccable.h"
+#include "processingStandardMessage.h"
 
 #if defined(C2baccable)
 /* @Shadin: C2 ABS response sender moved from abs_sender.c;
@@ -180,7 +180,8 @@ int abs_sender_get(const AbsSender *s,uint8_t request_id,uint8_t index,uint8_t r
 		// that's why we follow push with our independent release code
 		//=========================================================================
 
-		if (parkSensorsMuteFunctionEnabled){
+		parkMuteEvaluate(); /* @Shadin: also restore on stale inputs or feature OFF. */
+		if (requestToTogglePDC || pdc_send_counter){
 		    if (requestToTogglePDC == 1) {
 		        if (pdc_send_counter == 0) {
 		            pdc_send_counter = 1;

@@ -1,11 +1,11 @@
 # BACCAble – Contents and Development History
 
-**Current development version:** v3.10.7.0 (final Stage F3)
+**Current development version:** v3.10.7.1 (Parameter Memory and Front Park Mute, PREBUILD)
 **Current verified release:** v3.10.7.0 VEHICLE VERIFIED (2026-12-22; tested scope)
 **Previous verified reference:** v3.9.5.0 VERIFIED (Menu Restructure)
 **Upstream:** [Gaucho BACCAble](https://github.com/gaucho1978/BACCAble) and [Netzmark BACCAble](https://github.com/netzmark/BACCAble)  
 **Custom modifications:** `@Shadin` (own changes only; upstream attribution retained)  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-24
 
 ## Project overview
 
@@ -150,6 +150,13 @@ Both alternatives are retained separately. The standalone FLAT variants display 
 - Unified UDS parameter definitions in `uds_parameters_large.c` for both display sizes (`@Shadin`), retaining display-specific menus, existing Flash selections and gasoline-compatible GPF/rail pressure parameters.
 - Corrected DPF regeneration enum handling, percentage formatting and display widths; added a four-cylinder Misfire page with two characters per cylinder on the small display (`@Shadin`).
 - Final Stage F3: 4/4 builds passed (24/24 across the tested cumulative stages). Vehicle verification on 2026-12-22: 20 PASS, 0 FAIL, 1 SKIP (negative UDS values). Small-display hardware and diesel-specific display behavior remain host-tested only. Accepted as the new verified reference for the tested scope.
+
+### v3.10.7.1 – Parameter Memory (PREBUILD, @Shadin)
+
+- Remembers the last manually selected parameter page across restarts using a separate C1 two-page Flash journal; saves after 20 seconds of stable selection or earlier on parameter-view exit/confirmed ignition non-RUN. Validates the index against visible pages without cross-version ID migration. Automatic Launch Assist page changes do not replace the saved selection.
+- Existing DNA Memory, Config Store and both parameter source files are retained unchanged. STM32 builds and vehicle verification pending.
+
+- Front Park Mute: retain Netzmark pressure input and button simulation; add fresh wheel standstill gating, Gaucho LED mask and reverse restoration. Local vehicle validation pending.
 
 ## Files in this archive
 
