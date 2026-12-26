@@ -1,11 +1,11 @@
 # BACCAble – Contents and Development History
 
-**Current development version:** v3.10.7.1 (Parameter Memory and Front Park Mute, PREBUILD)
-**Current verified release:** v3.10.7.0 VEHICLE VERIFIED (2026-12-22; tested scope)
-**Previous verified reference:** v3.9.5.0 VERIFIED (Menu Restructure)
+**Current default development reference:** v3.10.7.2 (Immobilizer panic alarm STOP command correction; BUILD PASS; vehicle alarm-stop validation pending)
+**Latest vehicle-verified release:** v3.10.7.1 VEHICLE VERIFIED (2026-12-24; Parameter Memory and Front Park Mute; ongoing Front Park Mute observation does not block VERIFIED status)
+**Previous vehicle-verified release:** v3.10.7.0 VEHICLE VERIFIED (2026-12-22)
 **Upstream:** [Gaucho BACCAble](https://github.com/gaucho1978/BACCAble) and [Netzmark BACCAble](https://github.com/netzmark/BACCAble)  
 **Custom modifications:** `@Shadin` (own changes only; upstream attribution retained)  
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-26
 
 ## Project overview
 
@@ -151,12 +151,19 @@ Both alternatives are retained separately. The standalone FLAT variants display 
 - Corrected DPF regeneration enum handling, percentage formatting and display widths; added a four-cylinder Misfire page with two characters per cylinder on the small display (`@Shadin`).
 - Final Stage F3: 4/4 builds passed (24/24 across the tested cumulative stages). Vehicle verification on 2026-12-22: 20 PASS, 0 FAIL, 1 SKIP (negative UDS values). Small-display hardware and diesel-specific display behavior remain host-tested only. Accepted as the new verified reference for the tested scope.
 
-### v3.10.7.1 – Parameter Memory (PREBUILD, @Shadin)
+### v3.10.7.1 – Parameter Memory & Front Park Mute (VEHICLE VERIFIED, @Shadin)
 
-- Remembers the last manually selected parameter page across restarts using a separate C1 two-page Flash journal; saves after 20 seconds of stable selection or earlier on parameter-view exit/confirmed ignition non-RUN. Validates the index against visible pages without cross-version ID migration. Automatic Launch Assist page changes do not replace the saved selection.
-- Existing DNA Memory, Config Store and both parameter source files are retained unchanged. STM32 builds and vehicle verification pending.
+- Added Parameter Memory using a separate two-page C1 Flash journal. The last manually selected parameter page is saved after 20 seconds of stable selection, or earlier when leaving the Parameters view / on the supported ignition non-RUN save path. Hidden or invalid saved indexes are handled by selecting an available page. Automatic Launch Assist page changes do not overwrite the remembered selection. No cross-version parameter-ID migration is implemented.
+- Improved Netzmark Front Park Mute with fresh wheel-motion/standstill gating, a Gaucho-style PDC LED bitmask check and reverse-gear restoration, while retaining the existing brake-pressure input and button simulation. The behavior remains under normal-use observation; the user confirmed the tested vehicle scenarios passed.
+- Preserved DNA Memory, Config Store, the user's `user_config.h`, and both user-formatted UDS parameter files.
+- User-reported STM32CubeIDE builds: 4/4 PASS. Vehicle verification: all reported tests passed; the hidden-parameter case was SKIP. Accepted as the vehicle-verified baseline on 2026-12-24.
 
-- Front Park Mute: retain Netzmark pressure input and button simulation; add fresh wheel standstill gating, Gaucho LED mask and reverse restoration. Local vehicle validation pending.
+### v3.10.7.2 – Immobilizer panic alarm STOP command correction (BUILD PASS; default reference)
+
+- Fixed the Immobilizer 10-second shutdown path: it now sends the dedicated panic-alarm STOP CAN frame (message template index 3) instead of incorrectly retransmitting the START frame (index 2).
+- Kept the 1-second alarm activation delay, 10-second RFHUB reset sequence, repeat-detection logic, and all unrelated firmware functions unchanged.
+- User-reported STM32CubeIDE builds: 4/4 PASS. The correction is a clear source-level fix and is designated by the user as the default development reference from 2026-12-26.
+- The corrected horn-stop behavior has not yet been confirmed in the vehicle. Therefore v3.10.7.2 is the default source reference, while v3.10.7.1 remains the latest vehicle-verified release until the targeted Immobilizer test is completed.
 
 ## Files in this archive
 
@@ -172,6 +179,7 @@ Both alternatives are retained separately. The standalone FLAT variants display 
 - Mark own changes with English `@Shadin` comments at function or block level; retain Gaucho and Netzmark attribution without claiming upstream code. Keep Pump Force disabled.
 - Do not reopen closed topics without a new requirement.
 - Keep firmware version strings free of `-dev`; track verification separately.
+- The first three version components follow Gaucho mainstream; the fourth component is the local `@Shadin` development revision.
 - Keep BUILD PASS and VEHICLE VERIFIED separate; report host tests separately and provide a complete STM32CubeIDE ZIP and patch/diff for firmware changes.
 - Maintain a single shared UDS parameter definition in `uds_parameters_large.c`; keep display-specific page definitions separate and check ID mappings, grouped parameters, cache, Max Hold and Flash compatibility when adding or changing parameters.
 - Record future release changes in this file rather than creating additional version-specific Markdown documents.

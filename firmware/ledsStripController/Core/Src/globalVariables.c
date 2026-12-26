@@ -153,7 +153,7 @@ const char *FW_VERSION=_FW_VERSION;
 
 	//IMMOBILIZER_ENABLED
 	uint8_t immobilizerEnabled=1; //parameter stored in ram, so that we can change it dinamically
-	uint8_t panicAlarmActivated=0; //indicates if the panic alarm was activated during last... 10 minutes (ToBeVerified)
+	uint8_t panicAlarmActivated=0; // @Shadin: runtime state; set after START is sent and cleared after STOP is sent.
 	//the following 2 arrays declares: RFHUB reset (first message) and panic alarm messages definition (the others)
 	/* @Shadin: Immutable CAN template in Flash; bytes unchanged. */
 	const CAN_TxHeaderTypeDef panicAlarmStartMsgHeader[5]={
