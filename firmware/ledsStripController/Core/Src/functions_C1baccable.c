@@ -988,7 +988,8 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
 					for (uint8_t i=0;i<15;i++){
 						can_tx(&panicAlarmStartMsgHeader[1], panicAlarmStartMsgData[1]);
 					}
-					can_tx(&panicAlarmStartMsgHeader[2], panicAlarmStartMsgData[2]);
+					// @Shadin: Use the dedicated STOP frame (index 3), not the START frame (index 2).
+					can_tx(&panicAlarmStartMsgHeader[3], panicAlarmStartMsgData[3]);
 					panicAlarmActivated=0;
 				}
  
