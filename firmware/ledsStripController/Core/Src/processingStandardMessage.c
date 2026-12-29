@@ -8,53 +8,6 @@
 #include "processingStandardMessage.h"
 #include "functions_Common.h" /* @Shadin: vehicle-date validation for BH journal */
 
-#if defined(C2baccable)
-/* @Shadin: retain Netzmark pressure and button simulation. Gaucho documents
- * 0x116 byte 4 as four two-bit wheel rotation states (zero = steady).
- * Require fresh inputs and sustained standstill; unknown is not stationary. */
-static uint32_t pmWheelTime, pmStillSince, pmBrakeTime, pmLedTime, pmAlarmTime, pmGearTime;
-static uint32_t pmReverseSince, pmShotTime;
-static uint8_t pmWheelValid, pmStill, pmBrakeValid, pmPressure, pmLedValid;
-static uint8_t pmAlarmValid, pmGearValid, pmReverse, pmPending, pmAttempted;
-
-void parkMuteEvaluate(void){
-    uint32_t now = currentTime;
-    uint8_t stationary = pmWheelValid && pmStill && now-pmWheelTime <= 150u && now-pmStillSince >= 300u;
-    uint8_t brakeFresh = pmBrakeValid && now-pmBrakeTime <= 250u;
-    uint8_t gearFresh = pmGearValid && now-pmGearTime <= 250u;
-    uint8_t ledFresh = pmLedValid && now-pmLedTime <= 2500u;
-    uint8_t alarmFresh = pmAlarmValid && now-pmAlarmTime <= 500u;
-    if(gearFresh && reverseGearActive == 1){
-        if(!pmReverse){ pmReverse=1; pmReverseSince=now; }
-    }else pmReverse=0;
-    if(requestToTogglePDC) return;
-    if(!stationary || !brakeFresh || pmPressure<=0x10 || !alarmFresh || !pdc_is_beeping) pmAttempted=0;
-    /* Wait for a new LED report after the button shot, never blindly retry. */
-    if(pmPending){
-        if(ledFresh && (int32_t)(pmLedTime-pmShotTime)>50 && now-pmShotTime>=60u){
-            pdc_auto_disabled = (pmPending==1 && pdc_state_disabled==1);
-            pmPending=0;
-        }else if(now-pmShotTime>3000u){
-            /* Do not claim ownership of an unconfirmed button action. */
-            pmPending=0;
-        }else return;
-    }
-    if(!ledFresh) return;
-    if(pdc_auto_disabled){
-        if(!pdc_state_disabled){ pdc_auto_disabled=0; return; }
-        /* Gaucho reverse correction: allow OEM 500 ms to restore PDC. */
-        if(pmReverse && now-pmReverseSince<500u) return;
-        if(!parkSensorsMuteFunctionEnabled || !stationary || !brakeFresh || !gearFresh || reverseGearActive!=0 || pmPressure<0x10){
-            requestToTogglePDC=1; pmPending=2; pmShotTime=now; pdc_auto_disabled=0;
-        }
-        return;
-    }
-    if(parkSensorsMuteFunctionEnabled && stationary && brakeFresh && gearFresh && alarmFresh &&
-       reverseGearActive==0 && pmPressure>0x10 && pdc_is_beeping && !pdc_state_disabled && !pmAttempted){
-        requestToTogglePDC=1; pmPending=1; pmShotTime=now; pmAttempted=1;
-    }
-}
-#endif
 
 void processingStandardMessage(){
 	#if defined(C1baccable)
@@ -139,10 +92,6 @@ void processingStandardMessage(){
 
 		case 0x000000FC:
 			processingMessage0x000000FC();
-#if defined(C2baccable)
-            pmGearValid=rx_msg_header.DLC>=4 && rx_msg_header.RTR==CAN_RTR_DATA;
-            if(pmGearValid) pmGearTime=currentTime;
-#endif
 			break;
 		case 0x00000101:
 			#if defined(C1baccable)
@@ -209,27 +158,28 @@ void processingStandardMessage(){
 
 		case 0x00000107:
 			#if defined(C1baccable)
-				/* @Shadin: Adapt Gaucho brake pedal percentage (0x107 byte 0, raw * 0.4).
-				 * Display only: no brake forwarding, Park Mute or control changes. */
-				if (rx_msg_header.DLC >= 1u && rx_msg_header.RTR == CAN_RTR_DATA) {
-					brakeTravelStatus = rx_msg_data[0] * 0.4f;
-					uds_values_cache[18] = brakeTravelStatus;
-					nativeMaxHoldUpdate(18);
+				//park mute brake from C1 10/10/2026 - 0x107 (brake) only travels on the C1 bus, while the park mute
+				//logic runs on C2, which sees reverse gear, the beeping sensors, the PDC led and the PDC button: the
+				//brake state is sent to C2 over uart, only when it changes. Same threshold as before (brakeTravelStatus > 14.5).
+				//parkMuteBrakeSent=0xFF forces a new send (function enabled, slaves notified).
+				brakeTravelStatus= rx_msg_data[0] * 0.4f; //brake pedal press percentage, also shown in show params //brake in show params 10/10/2026
+				nativeMaxHoldUpdate(18); //brake pedal % //brake in show params 10/10/2026
+				if(parkSensorsMuteFunctionEnabled){
+					uint8_t brakePressed=(brakeTravelStatus>14.5f) ? 1 : 0;
+					if(brakePressed!=parkMuteBrakeSent){
+						uint8_t tmpArrBrake[2]={C2BusID, brakePressed ? C2cmdParkMuteBrakePressed : C2cmdParkMuteBrakeReleased};
+						addToUARTSendQueue(tmpArrBrake, 2);
+						parkMuteBrakeSent=brakePressed;
+					}
 				}
 			#endif
+			//park mute brake from C1 10/10/2026 - the C2 park mute logic that used to be here never ran: 0x107 is not on the
+			//C2 bus. It is now in C2PeriodicCheck (functions_C2baccable.c), driven by the brake state received from C1.
 			break;
-        case 0x00000116:
-#if defined(C2baccable)
-            if(rx_msg_header.DLC>=5 && rx_msg_header.RTR==CAN_RTR_DATA){
-                uint32_t now=currentTime;
-                uint8_t still=rx_msg_data[4]==0;
-                if(!pmWheelValid || !pmStill || !still || now-pmWheelTime>150u) pmStillSince=now;
-                pmWheelTime=now; pmWheelValid=1; pmStill=still;
-                vehicle_is_moving=!still;
-            }else pmWheelValid=0;
-#endif
-            break;
-
+		case 0x00000116:
+			//byte 0..3 = wheel rotation pulse counters (0=leftFront, 1=rightFront, 2=leftRear, 3=rightRear)
+			//byte 4 = rotation status, 2 bits per wheel (0=steady, 1=forward, 2=backward, 3=undefined/spinning)
+			break;
 		case 0x00000192:
 			#if defined(C1baccable)
 					//if release button was pressed twice, toggle QV exhaust valve
@@ -285,48 +235,6 @@ void processingStandardMessage(){
 			//actual pedal position is on byte0 from bit 4 to 0 and byte 1 from bit7 to 5
 			//analog cluch is on byte 1 from bit 4 to 0 and byte 2 from bit 7 to 5.
 			break;
-//		case 0x000001F5:
-//			#if defined(C2baccable)
-//				//PDC disable/enable logic - byte 4 is the brake pressure
-//				if(parkSensorsMuteFunctionEnabled && rx_msg_header.DLC >= 5){
-//					uint8_t currentPressure = rx_msg_data[4];
-//
-//					//reverse gear: the car enables the PDC by itself, so the marker is no longer ours to hold
-//					if (reverseGearActive == 1 && pdc_auto_disabled == 1) {
-//						pdc_auto_disabled = 0;
-//					}
-//					//DISABLE: brake pressed firmly enough and the sensors are beeping. Not while in reverse.
-//					else if(currentPressure > 0x10) {
-//						if(reverseGearActive == 0 && pdc_is_beeping == 1 && pdc_auto_disabled == 0) {
-//							if (parkSensorsFunctionStatus != 0) { //park sensors currently on
-//								requestToTogglePDC = 1;
-//								pdc_auto_disabled = 1;
-//							}
-//						}
-//					}
-//					//ENABLE: brake released and the car is able to move again (not reverse, see the "if" above)
-//					else if(currentPressure < 0x10) { //separate threshold, so it can be tuned apart from the disable one
-//						if(pdc_auto_disabled == 1 && parkSensorsFunctionStatus == 0) { //we switched them off and they really are
-//							requestToTogglePDC = 1;
-//							pdc_auto_disabled = 0;
-//						}
-//						//the car put them back on by itself (speed exceeded): just drop the marker
-//						else if (pdc_auto_disabled == 1 && parkSensorsFunctionStatus != 0) {
-//							pdc_auto_disabled = 0;
-//						}
-//					}
-//				}
-//			#endif
-//			break;
-
-        // @netzmark: PDC brake pressure, byte 4; @Shadin: cache for periodic evaluation.
-        case 0x000001F5:
-#if defined(C2baccable)
-            if(rx_msg_header.DLC>=5 && rx_msg_header.RTR==CAN_RTR_DATA){
-                pmPressure=rx_msg_data[4]; pmBrakeTime=currentTime; pmBrakeValid=1;
-            }else pmBrakeValid=0;
-#endif
-            break;
 
 		case 0x0000001F7:
 			#if defined(C1baccable)
@@ -475,33 +383,15 @@ void processingStandardMessage(){
 			#endif
 			break;
 //		case 0x000003E7: //PDC Alarms status (front sensors beeping)
-//			#if defined(C2baccable)
-//				//byte 0: 0x00 = no alarms, 0x40 = some alarm at the front (or reverse gear, not served while in R)
-//				if(rx_msg_header.DLC >= 6){
-//					pdc_is_beeping = (rx_msg_data[0] > 0x00) ? 1 : 0;
-//							}
-//				//byte 1 bits 4-0 + byte 2 bits 7-4 = obstacle distances: bits 0-2 front right, 3-5 front left,
-//				//6-8 front central (0=none, 1=far, 2=near; the central one goes up to 6)
-//			#endif
-//			break;
-
-			// ID: 0x000003E7 - PDC Alarms status (front sensors beeping
-		case 0x000003E7:
 			#if defined(C2baccable)
-				pmAlarmValid=rx_msg_header.DLC>=6 && rx_msg_header.RTR==CAN_RTR_DATA;
-                if(pmAlarmValid){
-                    pmAlarmTime=currentTime;
-					// Check Byte 2 and Byte 3 for sound status (0x0A and 0xAA means total "silence" on PDC sensors)
-					//if(rx_msg_data[4] > 0x01 && rx_msg_data[5] > 0x00){ //typically 0x0100 means no alarms, and changes if some alarms at the front side
-					if(rx_msg_data[0] > 0x00){ //typically 0x00 means no alarms, and 0x40 means some alarms (or Reverse gear but we don't serve it while R)
-						pdc_is_beeping = 1;
-						//onboardLed_red_on();
-					} else {
-						pdc_is_beeping = 0;
-						//onboardLed_red_off();
-					}
+				//byte 0: 0x00 = no alarms, 0x40 = some alarm at the front (or reverse gear, not served while in R)
+				if(rx_msg_header.DLC >= 6){
+					pdc_is_beeping = (rx_msg_data[0] > 0x00) ? 1 : 0;
 				}
+				//byte 1 bits 4-0 + byte 2 bits 7-4 = obstacle distances: bits 0-2 front right, 3-5 front left,
+				//6-8 front central (0=none, 1=far, 2=near; the central one goes up to 6)
 			#endif
+
 			break;
 		case 0x000003E8:
 			#if defined(BHbaccable)
@@ -677,29 +567,14 @@ void processingStandardMessage(){
 			//this is the test message to increase brightness: 0x88 0x20 0xC3 0x24 0x00 0x14 0x30 0x00
 			break;
 //		case 0x0000054A: // Panel PDC Button/LED Status
-//			#if defined(C2baccable)
-//				if(rx_msg_header.DLC >= 4){
-//					parkSensorsFunctionStatus=rx_msg_data[1] & 0b00000011; //0=off, 1=ON active, 2=ON inactive, 3=ON disabled
-//					parkSensorsLedStatus=(rx_msg_data[3]>>6) & 0b00000011; //0=off, 1=continuous, 2=blink
-//				}
-//			#endif
-//			break;
-
-			// @netzmark PDC DISABLE code (pdcAutoDisable)- begin
-			// ID: 0x0000054A - Panel PDC Button/LED Status
-			case 0x0000054A:
-#if defined(C2baccable)
-                    /* Gaucho: LED status is bits 7:6, not the entire byte. */
-                    pmLedValid=rx_msg_header.DLC>=4 && rx_msg_header.RTR==CAN_RTR_DATA;
-                    if(pmLedValid){
-                        uint8_t led=(rx_msg_data[3]>>6)&3u;
-                        pmLedValid=led!=3u;
-                        pdc_state_disabled=led==1u;
-                        pmLedTime=currentTime;
-                    }
-#endif
-                    break;
-        case 0x000005A0:
+			#if defined(C2baccable)
+				if(rx_msg_header.DLC >= 4){
+					parkSensorsFunctionStatus=rx_msg_data[1] & 0b00000011; //0=off, 1=ON active, 2=ON inactive, 3=ON disabled
+					parkSensorsLedStatus=(rx_msg_data[3]>>6) & 0b00000011; //0=off, 1=continuous (PDC is disabled), 2=blink
+				}
+			#endif
+			break;
+		case 0x000005A0:
 			#if defined(BHbaccable)
 
 				//Lane button press on some giulias (most recent?) is only on BH, byte4, bit 0. it is sent once per second and on variation
@@ -804,9 +679,12 @@ void processingStandardMessage(){
 
 			//byte 6 bit 0 = PAMFrontActiveInDrive (0=On, 1=Off): front park sensors status
 			break;
-		case 0x000005A8:
+		case 0x000005A8: //msg from TCM
 			//when in race, byte 4 bit 3-6 has value 6
 			#if defined(C1baccable)
+				//currentGear=((rx_msg_data[3] & 0b00000111)<<1) | (rx_msg_data[4]>>7); //if we use this, we shall verify its use in the code
+				//Legend: 0=N, 1-9=1-9, 0xD=P,   0xE=R, 0xF=Undefined
+
 				if (ESCandTCinversion){
 					if((rx_msg_data[4] & 0x78)!=0x30){  //if not race (on C1 it is a msg from TCM or DCTM and received by ECM)
 						rx_msg_data[4] = (rx_msg_data[4] & ~0x78) | 0x30;  //set track mode (race)
@@ -838,6 +716,13 @@ void processingStandardMessage(){
 				}
 			#endif
 
+			break;
+		case 0x000005A9:
+			#if defined(C2baccable)
+				if(rx_msg_header.DLC >= 3){ //if at least 3 bytes
+					currentGear = ((rx_msg_data[1] & 0x01)<<3) | rx_msg_data[2] >> 5; //ShiftLeverPosition (lever position, not engaged gear): 0=No selection active or available, 1=P, 2=R, 3=N, 4=D, 5=L, 6=Autostick, 7=Plus, 8=Minus, 9=Sport, 10-14=Not used, 15=SNA
+				}
+			#endif
 			break;
 		case 0x000005AC:
 			#if defined(BHbaccable)

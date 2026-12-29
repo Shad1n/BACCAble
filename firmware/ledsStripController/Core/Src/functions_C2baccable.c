@@ -5,7 +5,6 @@
  *      Author: GauchoHP
  */
 #include "functions_C2baccable.h"
-#include "processingStandardMessage.h"
 
 #if defined(C2baccable)
 /* @Shadin: C2 ABS response sender moved from abs_sender.c;
@@ -107,6 +106,57 @@ int abs_sender_get(const AbsSender *s,uint8_t request_id,uint8_t index,uint8_t r
 			}
 		}
 	}
+	//park mute brake from C1 10/10/2026 - the park mute decision, moved here unchanged from case 0x107 of
+	//processingStandardMessage.c: 0x107 (brake) is not on the C2 bus, so it never ran. The brake state now comes from C1
+	//over uart (parkMuteBrakePressed); the other inputs are still read here on C2 (0xFC reverse, 0x3E7 beeping, 0x54A
+	//led). It is evaluated every 30 ms (0x107 used to trigger it every 10 ms), and only with the function enabled
+	//(checked by the caller, C2PeriodicCheck).
+	static void parkMuteEvaluate(void){
+		//reverse gear: the car is *supposed* to enable the PDC by itself, but it doesn't always -
+		//check the actual LED status and re-enable ourselves if the sensors are still really off.
+		//park mute reverse fix 13/10/2026 - the decision waits until the reverse gear has been engaged for at least 500 ms
+		//(0xFC every 10 ms): the led status (0x54A) comes only every ~250 ms, and deciding at once used a led status from
+		//before the reverse gear, so we pressed the button although the car had just re-enabled the sensors by itself.
+		if (reverseGearActive == 1) {
+			if(parkMuteReverseStartTime == 0) parkMuteReverseStartTime = currentTime; //reverse gear just engaged
+			if(pdc_auto_disabled == 1 && (currentTime - parkMuteReverseStartTime >= 500)){
+				if (parkSensorsLedStatus == 1  ) { //led continuous -> park sensors still really disabled
+					requestToTogglePDC = 1;
+				}
+				pdc_auto_disabled = 0;
+			}
+		}else{ //reverse gear not engaged
+			parkMuteReverseStartTime = 0; //park mute reverse fix 13/10/2026
+			//DISABLE: brake pressed firmly enough and the sensors are beeping. Not while in reverse.
+			if (parkMuteBrakePressed){ //brake pressed firmly (C1 applies the 14.5% threshold on 0x107) //park mute brake from C1 10/10/2026
+				if((pdc_is_beeping == 1) && (pdc_auto_disabled == 0)) {
+					if (parkSensorsLedStatus != 1) { //led not continuous -> park sensors currently on
+						requestToTogglePDC = 1;
+						pdc_auto_disabled = 1;
+					}
+				}
+			}else{ //brake released and the car is able to move again
+
+				if(0){//if we are in P, just disable PDC (now we don't know if we are in P (seems to be not available on C2 bus, so just temporary exclude this part of the code, while testing it (we need to be sure if we need this logic).
+					if((pdc_is_beeping == 1) && (pdc_auto_disabled == 0)) {
+						if (parkSensorsLedStatus != 1) { //led not continuous -> park sensors currently on
+							requestToTogglePDC = 1;
+							pdc_auto_disabled = 1;
+						}
+					}
+				}else{ //we are not in rear drive neither in P, and brake is released, so maybe we're moving forward
+					if(pdc_auto_disabled == 1 && parkSensorsLedStatus == 1) { //we switched them off and they really are
+						requestToTogglePDC = 1; //re enable sensors since we are moving forward probably
+						pdc_auto_disabled = 0;
+					}else if (pdc_auto_disabled == 1 && parkSensorsLedStatus != 1) { //the car put them back on by itself (speed exceeded): just drop the marker
+						pdc_auto_disabled = 0; //may be car re enabled sensors by itself, just forget internal status.
+					}
+				}
+			}
+		}
+
+
+	}
 	//readFaults ABS 10/10/2026 - END
 
 	void C2PeriodicCheck(){
@@ -180,38 +230,35 @@ int abs_sender_get(const AbsSender *s,uint8_t request_id,uint8_t index,uint8_t r
 		// that's why we follow push with our independent release code
 		//=========================================================================
 
-		parkMuteEvaluate(); /* @Shadin: also restore on stale inputs or feature OFF. */
-		if (requestToTogglePDC || pdc_send_counter){
+		//park mute brake from C1 10/10/2026 - park mute decision, every 30 ms, only with the function enabled (see parkMuteEvaluate)
+		if(parkSensorsMuteFunctionEnabled){
+			if(currentTime-parkMuteLastEvaluationTime>=30){
+				parkMuteLastEvaluationTime=currentTime;
+				parkMuteEvaluate();
+			}
+		}
+
+		// @netzmark PDC DISABLE code - simulated push of the park sensors button, followed by our own release.
+		// Not done in case 0x5B0 because that frame is repeated every 1-2sec and the PDC reacts on the release.
+		if (parkSensorsMuteFunctionEnabled){
 		    if (requestToTogglePDC == 1) {
 		        if (pdc_send_counter == 0) {
 		            pdc_send_counter = 1;
 		            last_pdc_shot_time = currentTime;
 		            pdcMsgData[1] = 0x20;  // push button
-		            can_tx(&pdcMsgHeader, pdcMsgData); // sent
+		            can_tx(&pdcMsgHeader, pdcMsgData);
 		        }
 
-		        // Prepare to send pdc button release code
-		        if (pdc_send_counter == 1 && (currentTime - last_pdc_shot_time > 50)) { //changing the time we can allow for short beep before PDC disabling
+		        // raising the hold time allows a short beep before the PDC is disabled
+		        if (pdc_send_counter == 1 && (currentTime - last_pdc_shot_time > TIMING__C2____PDC_BUTTON_PRESS_MS)) {
 		            pdc_send_counter = 0;
 		            pdcMsgData[1] = 0x00;  // release button
-		            can_tx(&pdcMsgHeader, pdcMsgData); // sent
-		            requestToTogglePDC = 0; // set after push and release done
+				can_tx(&pdcMsgHeader, pdcMsgData);
+		            requestToTogglePDC = 0; // cleared once push and release are both done
 		        }
 		    }
 		}
-
-//		=========================================================================
-//		Simplified version with no release simulation
-//		=========================================================================
-//		if (parkSensorsMuteFunctionEnabled){
-//			if (requestToTogglePDC == 1) {
-//				requestToTogglePDC = 0;
-//				pdcMsgData[1] = 0x20;  // push button// push button sent
-//				can_tx(&pdcMsgHeader, pdcMsgData);
-//			}
-//		}
-		// @netzmark PDC DISABLE code - end
-	}		
+	}
 
 
 	void dynoToggle(){

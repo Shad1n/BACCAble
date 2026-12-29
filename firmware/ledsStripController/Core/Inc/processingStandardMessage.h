@@ -27,8 +27,5 @@
 	#endif
     
 	void processingStandardMessage();
-#if defined(C2baccable)
-    void parkMuteEvaluate(void); /* @Shadin */
-#endif
 
 #endif

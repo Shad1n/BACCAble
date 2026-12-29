@@ -155,8 +155,21 @@ Both alternatives are retained separately. The standalone FLAT variants display 
 
 - Remembers the last manually selected parameter page across restarts using a separate C1 two-page Flash journal; saves after 20 seconds of stable selection or earlier on parameter-view exit/confirmed ignition non-RUN. Validates the index against visible pages without cross-version ID migration. Automatic Launch Assist page changes do not replace the saved selection.
 - Existing DNA Memory, Config Store and both parameter source files are retained unchanged. STM32 builds and vehicle verification pending.
-
 - Front Park Mute: retain Netzmark pressure input and button simulation; add fresh wheel standstill gating, Gaucho LED mask and reverse restoration. Local vehicle validation pending.
+
+# BACCAble v3.10.7.3 – Front Park Mute candidate
+
+Front Park Mute has been simplified by restoring the current upstream-style implementation used by the Gaucho/Netzmark code base:
+
+- brake pedal state comes from CAN 0x107 on C1 and is forwarded to C2 over UART;
+- the upstream 14.5% brake threshold is retained;
+- C2 evaluates brake state, front PDC beeping, reverse gear and PDC LED state;
+- no custom 0x1F5 brake-pressure path remains in Park Mute;
+- no custom wheel/standstill qualification remains;
+- no custom 300 ms standstill delay remains;
+- no custom CAN freshness timers or PM pending/attempt state machine remains;
+- the upstream PDC button push/release handling remains;
+- the current Netzmark upstream Park Mute logic is used for the C2 decision block (the current Gaucho source differs only in its P-position branch).
 
 ## Files in this archive
 

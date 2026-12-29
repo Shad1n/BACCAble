@@ -383,6 +383,7 @@
 		extern uint8_t  pumpForceTxData[8];            // buffer dati CAN riusato per tutti i messaggi della sequenza
 		//pumpForce test25/07/2026 - END
 
+		extern uint8_t  parkMuteBrakeSent; // park mute brake state sent to C2 (0xFF = force initial send)
 		//readFaults 12/08/2026 - BEGIN		// Variabili per la sequenza UDS di lettura DTC dal Body ECU (ECU 0x40, ExtId tx 0x18DA40F1)
 		// faultsStateMachine:
 		//   0xFF=inattivo | 0=attende conf.sessione (50 03) | 1=attende ReadDTC resp
@@ -438,6 +439,9 @@
 
 		// @netzmark PDC auto disable - the front chime is silenced by simulating a press of the park sensors
 		// button (0x5B0) when the brake is pressed firmly while the sensors are beeping. See functions_C2baccable.c
+		extern uint32_t parkMuteReverseStartTime;
+		extern uint32_t parkMuteLastEvaluationTime;
+		extern volatile uint8_t parkMuteBrakePressed;
 		extern volatile uint8_t  pdc_is_beeping;		//1=front sensors in alarm (from 0x3E7)
 		extern volatile uint8_t  pdc_auto_disabled;		//1=the park sensors are off because WE switched them off
 		extern volatile uint8_t  requestToTogglePDC;	//1=a button press has to be simulated
@@ -710,7 +714,6 @@
 	// @netzmark PDC code - begin
 	//PDC_AUTO_DISABLE
 	#if defined(C2baccable)
-		extern volatile uint8_t pdc_state_disabled;
 		extern volatile uint8_t pdc_is_beeping;
 		extern volatile uint8_t pdc_auto_disabled;
 		extern volatile uint8_t requestToTogglePDC;
@@ -719,7 +722,6 @@
 		extern CAN_TxHeaderTypeDef pdcMsgHeader;
 		extern volatile int pdc_send_counter;
 		extern volatile uint32_t last_pdc_shot_time;
-		extern volatile uint8_t vehicle_is_moving;
 	#endif
 	// @netzmark PDC code - end
 

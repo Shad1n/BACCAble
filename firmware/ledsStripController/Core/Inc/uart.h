@@ -53,6 +53,8 @@
 	//#define C2cmdLaneLongPress				0x2A //second byte of the message to C2 bus, identifies the notification of long press of LANE button received on BH bus
 	#define C2cmdFunctParkSensorsMuteDisabled	0x2B //second byte of the message to C2 bus: park sensors mute function disabled
 	#define C2cmdFunctParkSensorsMuteEnabled	0x2C //second byte of the message to C2 bus: park sensors mute function enabled
+	#define C2cmdParkMuteBrakeReleased			0x2D // brake released from C1 0x107
+	#define C2cmdParkMuteBrakePressed			0x2E // brake pressed from C1 0x107
 	#define C2cmdAbsFaultsStart				0x2F //second byte of the message to C2 bus: read the ABS faults (see FAULTS ABS PROTOCOL below) //readFaults ABS 10/10/2026
 	#define C2cmdAbsFaultsGet					0x30 //second byte of the message to C2 bus: send the ABS faults from index [2]-'A' (see FAULTS ABS PROTOCOL below) //readFaults ABS 10/10/2026
 

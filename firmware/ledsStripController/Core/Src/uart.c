@@ -440,6 +440,12 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
 								case C2cmdFunctParkSensorsMuteEnabled: //park sensors mute enabled
 									parkSensorsMuteFunctionEnabled = 1;
 									break;
+						case C2cmdParkMuteBrakeReleased: //brake released, from C1
+							parkMuteBrakePressed = 0;
+							break;
+						case C2cmdParkMuteBrakePressed: //brake pressed, from C1
+							parkMuteBrakePressed = 1;
+							break;
 								default:
 									break;
 							}

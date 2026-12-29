@@ -278,6 +278,7 @@ const char *FW_VERSION=_FW_VERSION;
 
 	uint8_t last_41A_raw_data[8]={0};	// raw 0x41A frame data for diagnostic parameters
 	float brakeTravelStatus = 0.0f; /* @Shadin: Gaucho brake travel display value. */
+	uint8_t  parkMuteBrakeSent = 0xFF; // park mute brake state sent to C2 (0xFF = force initial send)
 
 	uint8_t dieselEngineRegenerationMode=0; //0=None, 1=DPF_REGEN_LO, 2=DPF_REGEN_HI, 3=NSC_DE_NOX_REGEN, 4=NSC_DE_SOX_REGEN, 5=SCR_HEATUP_STRATEGY
 
@@ -727,7 +728,9 @@ uint8_t usbConnectedToBH=0; //sniffer function 24/08/2026
 // @netzmark PDC code - begin
 //PDC_AUTO_DISABLE
 #if defined(C2baccable)
-	volatile uint8_t pdc_state_disabled	 = 0; // 0 = PDC enabled, 1 = PDC disabled (LED off)
+	uint32_t parkMuteReverseStartTime=0; // when reverse gear was seen engaged, 0=not engaged //park mute reverse fix 13/10/2026
+	uint32_t parkMuteLastEvaluationTime=0; // last Park Mute evaluation time //park mute brake from C1 10/10/2026
+	volatile uint8_t parkMuteBrakePressed=0; // brake pressed state received from C1 over UART //park mute brake from C1 10/10/2026
 	volatile uint8_t pdc_is_beeping   	 = 0; // 1 = sensors in alarms
 	volatile uint8_t pdc_auto_disabled 	 = 0; // 1 = PDC was disabled with our procedure
 	volatile uint8_t  requestToTogglePDC = 0;
@@ -736,7 +739,6 @@ uint8_t usbConnectedToBH=0; //sniffer function 24/08/2026
 	CAN_TxHeaderTypeDef pdcMsgHeader={.IDE = CAN_ID_STD, .RTR = CAN_RTR_DATA, .StdId = 0x5B0, .DLC = 8};
 	volatile int pdc_send_counter=0;
 	volatile uint32_t last_pdc_shot_time = 0;
-	volatile uint8_t vehicle_is_moving = 0; // in default "car not moving"
 #endif
 // @netzmark PDC code - end
 
