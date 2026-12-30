@@ -382,7 +382,7 @@ void processingStandardMessage(){
 
 			#endif
 			break;
-//		case 0x000003E7: //PDC Alarms status (front sensors beeping)
+		case 0x000003E7: //PDC Alarms status (front sensors beeping)
 			#if defined(C2baccable)
 				//byte 0: 0x00 = no alarms, 0x40 = some alarm at the front (or reverse gear, not served while in R)
 				if(rx_msg_header.DLC >= 6){
@@ -566,7 +566,7 @@ void processingStandardMessage(){
 			//only if lights are OFF, and therefore the dashboard is set to min brightness: setting byte 5 to 0xF0, the brightness reduces for around 100msec (this works for any value between Dx and Fx)
 			//this is the test message to increase brightness: 0x88 0x20 0xC3 0x24 0x00 0x14 0x30 0x00
 			break;
-//		case 0x0000054A: // Panel PDC Button/LED Status
+		case 0x0000054A: // Panel PDC Button/LED Status
 			#if defined(C2baccable)
 				if(rx_msg_header.DLC >= 4){
 					parkSensorsFunctionStatus=rx_msg_data[1] & 0b00000011; //0=off, 1=ON active, 2=ON inactive, 3=ON disabled
