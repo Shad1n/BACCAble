@@ -144,6 +144,9 @@ int main(void){
 
 		#if defined(ACT_AS_CANABLE) || defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
 			cdc_process(); //processa dati usb
+			#if defined(C1baccable) && defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
+				schizzaForteGatewayProcess(); //bytes from schizzaForte to usb //schizzaForte gateway fix 30/12/2026
+			#endif
 			//#if defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
 			//	processUART1(); //process schizzaForte serial messages
 			//#endif
@@ -329,7 +332,7 @@ int main(void){
 		#endif
 
 		#if defined(C1baccable) || defined(C2baccable) || defined(BHbaccable)
-			if(snifferInUse) snifferFlush(); //sniffer function 24/08/2026 - non blocking, sends at most 64 bytes per iteration
+			if(snifferInUse) snifferFlush(); //sniffer function 24/08/2026 - non blocking, hands at most SNIFFER_USB_CHUNK bytes to the usb per iteration
 		#endif
 
 		//for debug, measure the loop duration

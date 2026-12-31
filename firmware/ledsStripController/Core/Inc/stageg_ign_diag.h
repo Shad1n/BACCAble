@@ -24,6 +24,7 @@ extern volatile uint32_t stageg_ign_last_384_ms, stageg_ign_last_1ef_ms, stageg_
 extern volatile uint8_t stageg_ign_seen_384, stageg_ign_seen_1ef, stageg_ign_seen_0fc;
 extern volatile uint8_t stageg_ign_live_ign, stageg_ign_live_power, stageg_ign_live_dna, stageg_ign_live_rfhub, stageg_ign_live_ss;
 void stageg_ign_diag_note_0fc(void);
+uint8_t stageg_ign_cycle_pending(void);
 void stageg_ign_diag_check_timeouts(uint32_t now);
 void stageg_ign_diag_note_rfhub(uint8_t raw);
 void stageg_ign_diag_note_stopstart(uint8_t raw);

@@ -383,11 +383,18 @@ static void parameterMemoryService(void) {
 #define CFG_CRC_OFFSET 8u
 #define CFG_FMT_OFFSET 2u
 #define CFG_COUNT_OFFSET 10u
-#define CFG_TOTAL 34u
+#define CFG_TOTAL 37u
+#define CFG_TOTAL_V3 36u /* @Shadin: records written before the oil alert stay valid */
+#define CFG_TOTAL_V1 34u /* @Shadin: records written before Full Charge stay valid */
+#define CFG_TOTAL_V2 35u /* @Shadin: records written after Full Charge but before its offset setting stay valid */
 #define HW(a) (*(volatile const uint16_t *)(uintptr_t)(a))
-static uint16_t shadin_cfg_crc16(const uint16_t *data) {
+/* @Shadin: The 37th value would land exactly on the commit halfword (16+4*36=160).
+ * Values from index 36 on are stored after it; older records keep their layout. */
+#define CFG_VALUE_OFFSET(i) (CFG_DATA_OFFSET+4u*(i)+(((i)>=36u)?4u:0u))
+_Static_assert(CFG_DATA_OFFSET+4u*36u==CFG_COMMIT_OFFSET, "Config Store value layout must skip the commit halfword");
+static uint16_t shadin_cfg_crc16(const uint16_t *data, unsigned count) { /* @Shadin */
     uint16_t crc=0xFFFFu;
-    for(unsigned i=0;i<CFG_TOTAL;i++) for(unsigned j=0;j<2;j++) {
+    for(unsigned i=0;i<count;i++) for(unsigned j=0;j<2;j++) {
         uint8_t byte=(uint8_t)(data[i]>>(8u*j)); crc ^= (uint16_t)byte<<8;
         for(unsigned k=0;k<8;k++) crc=(crc&0x8000u)?(uint16_t)((crc<<1)^0x1021u):(uint16_t)(crc<<1);
     }
@@ -395,10 +402,12 @@ static uint16_t shadin_cfg_crc16(const uint16_t *data) {
 }
 static int shadin_cfg_read_page(uint32_t base, uint16_t *out, uint32_t *seq) {
     if(HW(base)!=CFG_MAGIC || HW(base+CFG_FMT_OFFSET)!=CFG_FORMAT ||
-       HW(base+CFG_COUNT_OFFSET)!=CFG_TOTAL || HW(base+CFG_COMMIT_OFFSET)!=CFG_COMMIT) return 0;
+       HW(base+CFG_COMMIT_OFFSET)!=CFG_COMMIT) return 0;
+    const unsigned count=HW(base+CFG_COUNT_OFFSET); /* @Shadin: accept old and new record size */
+    if(count!=CFG_TOTAL && count!=CFG_TOTAL_V1 && count!=CFG_TOTAL_V2 && count!=CFG_TOTAL_V3) return 0;
     uint16_t values[CFG_TOTAL];
-    for(unsigned i=0;i<CFG_TOTAL;i++) values[i]=HW(base+CFG_DATA_OFFSET+4u*i);
-    if(shadin_cfg_crc16(values)!=HW(base+CFG_CRC_OFFSET)) return 0;
+    for(unsigned i=0;i<CFG_TOTAL;i++) values[i]=(i<count)?HW(base+CFG_VALUE_OFFSET(i)):0xFFFFu; /* @Shadin */
+    if(shadin_cfg_crc16(values,count)!=HW(base+CFG_CRC_OFFSET)) return 0;
     if(out) for(unsigned i=0;i<CFG_TOTAL;i++) out[i]=values[i];
     if(seq) *seq=(uint32_t)HW(base+CFG_SEQ_OFFSET) | ((uint32_t)HW(base+CFG_SEQ_OFFSET+2u)<<16);
     return 1;
@@ -423,7 +432,9 @@ uint16_t config_store_read(uint8_t index) {
         read_cache_base=shadin_cfg_active_page(NULL);
         read_cache_valid=1u;
     }
-    return HW(read_cache_base ? read_cache_base+CFG_DATA_OFFSET+4u*index : CFG_LEGACY+4u*index);
+    /* @Shadin: parameters missing from an old record or the legacy page read as erased */
+    if(index>=(read_cache_base ? HW(read_cache_base+CFG_COUNT_OFFSET) : CFG_TOTAL_V1)) return 0xFFFFu;
+    return HW(read_cache_base ? read_cache_base+CFG_VALUE_OFFSET(index) : CFG_LEGACY+4u*index);
 }
 static int shadin_cfg_program(uint32_t address, uint16_t value) {
     return HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD,address,value)==HAL_OK && HW(address)==value;
@@ -444,8 +455,8 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
            shadin_cfg_program(target+CFG_SEQ_OFFSET,(uint16_t)next) &&
            shadin_cfg_program(target+CFG_SEQ_OFFSET+2u,(uint16_t)(next>>16)) &&
            shadin_cfg_program(target+CFG_COUNT_OFFSET,CFG_TOTAL) &&
-           shadin_cfg_program(target+CFG_CRC_OFFSET,shadin_cfg_crc16(values));
-    for(unsigned i=0;i<CFG_TOTAL && ok;i++) ok=shadin_cfg_program(target+CFG_DATA_OFFSET+4u*i,values[i]);
+           shadin_cfg_program(target+CFG_CRC_OFFSET,shadin_cfg_crc16(values,CFG_TOTAL));
+    for(unsigned i=0;i<CFG_TOTAL && ok;i++) ok=shadin_cfg_program(target+CFG_VALUE_OFFSET(i),values[i]);
     if(ok) ok=shadin_cfg_program(target+CFG_COMMIT_OFFSET,CFG_COMMIT);
     HAL_FLASH_Lock();
     if(!ok) return 255;
@@ -540,6 +551,15 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
 		/* @Shadin: Reverse Mute uses the same Boolean Flash convention (0/1)
 		 * as other ON/OFF features. Keep parameter IDs in numeric order. */
 		reverseMuteFunctionEnabled=(uint8_t)readFromFlash(34);
+		fullChargeOffsetSetting=(uint8_t)readFromFlash(36); // @Shadin
+		/* @Shadin: fullChargeOffsetSetting (0=Off,10,15,20,25) is now the single
+		 * source of truth; derive the legacy on/off flag from it rather than also
+		 * trusting flash slot 35, so an old record saved before this setting
+		 * existed (slot 36 reads erased -> Off) can't leave the two inconsistent
+		 * (e.g. "enabled" with an effective offset of 0, which would silently
+		 * report the truth and do nothing). */
+		fullChargeFunctionEnabled=(fullChargeOffsetSetting!=0);
+		oilPressAlertThreshold=(uint8_t)readFromFlash(37); // @Shadin
 		if(elm327FunctionEnabled && snifferFunctionEnabled==0) elm327Start();
 		//arise trigger to notify enabled functions to slave boards with dedicated messages,after some seconds
 		allProcessorsWakeupTime=currentTime;
@@ -747,6 +767,72 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
 		exhaustValvesApply(reassert);
 	}
 
+	/* @Shadin: OIL ALERT, adapted from Gaucho V.3.12.2. The native oil pressure (0x4B2, each 500msec) is compared
+	 * with the threshold chosen in the setup menu. When it is low for OIL_PRESS_ALERT_LOW_COUNT consecutive messages
+	 * BH plays the chime and OilPressureSts (0x5AE) is set for a few seconds, at most once per OIL_PRESS_ALERT_REPEAT_MS. */
+	static uint8_t oilPressAlertLowCounter, oilPressAlertIconMsgs, oilPressAlertGiven;
+	static uint32_t oilPressAlertLastTime;
+	static void oilPressAlertStop(void){
+		oilPressAlertLowCounter=0;
+		oilPressAlertIconMsgs=0;
+	}
+	void oilPressAlertReset(void){ //setting changed: do not wait for the 60 seconds of a previous alert
+		oilPressAlertStop();
+		oilPressAlertGiven=0;
+	}
+	void oilPressAlertOnPressure(void){
+		if(oilPressAlertThreshold==0 || currentRpmSpeed<OIL_PRESS_ALERT_ENGINE_ON_RPM){ //function off, or engine off (the pressure is 0)
+			oilPressAlertStop();
+			return;
+		}
+		if(oilPressure>=oilPressAlertThreshold){
+			oilPressAlertLowCounter=0;
+			return;
+		}
+		if(oilPressAlertLowCounter<OIL_PRESS_ALERT_LOW_COUNT) oilPressAlertLowCounter++;
+		if(oilPressAlertLowCounter<OIL_PRESS_ALERT_LOW_COUNT) return;
+		if(oilPressAlertGiven && currentTime-oilPressAlertLastTime<OIL_PRESS_ALERT_REPEAT_MS) return;
+		oilPressAlertGiven=1;
+		oilPressAlertLastTime=currentTime;
+		oilPressAlertIconMsgs=OIL_PRESS_ALERT_ICON_MSGS; //dashboard warning: done by the next 0x5AE messages
+		uint8_t tmpArrOil[1]={BhBusChimeRequest}; //play sound
+		addToUARTSendQueue(tmpArrOil, 1);
+	}
+	uint8_t oilPressAlertIconNeeded(void){
+		if(oilPressAlertIconMsgs==0) return 0;
+		oilPressAlertIconMsgs--;
+		return 1;
+	}
+
+	/* @Shadin: 4WD Disabler R, adapted from Gaucho V.3.12.2. Single place that changes the 4wd state and its menu text. */
+	void fourWdSetDisabled(uint8_t disable){
+		_4wdDisableRequested=0; //whatever was waiting is overridden
+		_4wd_disabled=disable ? 4 : 0; //4 = start of the sequence sent by C1baccablePeriodicCheck
+		dashboard_main_menu_array[MENU_4WD][4]=disable ? 'D' : ' ';
+		dashboard_main_menu_array[MENU_4WD][5]=disable ? 'i' : 'E';
+		dashboard_main_menu_array[MENU_4WD][6]=disable ? 's' : 'n';
+	}
+	/* Called for every 0x384. With value 2, Dynamic -> Race asks to disable the 4wd (done once the car is steady since
+	 * 1 second, same condition of the menu command) and Race -> Dynamic enables it again. */
+	void fourWdOnDNAmode(uint8_t mode){
+		if(mode!=0x00 && mode!=0x08 && mode!=0x10 && mode!=0x30) return; //unknown value: nothing changes
+		uint8_t previousMode=_4wdLastDNAmode;
+		if(mode==previousMode) return;
+		_4wdLastDNAmode=mode;
+		_4wdDisableRequested=0; //the drive style changed: a waiting request is no more valid
+		if(function_4wd_disabler_enabled!=2) return;
+		if(previousMode==0x08 && mode==0x30){ //Dynamic -> Race
+			/* @Shadin: DNA Memory restores Race through D: that is not a choice of the driver, 4wd stays enabled. */
+			if(_4wd_disabled==0 && currentRpmSpeed>=400 && !dna_stageg_restore_active()) _4wdDisableRequested=1;
+		}else if(previousMode==0x30 && mode==0x08){ //Race -> Dynamic
+			if(_4wd_disabled>0) fourWdSetDisabled(0);
+		}
+	}
+
+	__weak void ibsChargerProcess(void) {
+		// @Shadin: default implementation, nothing to do.
+	}
+
 	void C1baccablePeriodicCheck(){
 		// @Shadin: Stage G diagnostics: detect CAN silence while normal BACCAble is active.
 		// Passive RAM logging only; never sends CAN or writes flash.
@@ -765,6 +851,7 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
 		#ifndef DISABLE_LOW_CONSUME
 			lowConsume_process();
 		#endif
+		ibsChargerProcess(); // @Shadin: Full Charge
  
 		if(QV_exhaust_flap_function_enabled){
  
@@ -935,7 +1022,11 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
 			}
 		}
  
-		if(function_4wd_disabler_enabled==1){
+		if(_4wdDisableRequested){ // @Shadin: D->R seen with "4WD Disabler R"
+			if(function_4wd_disabler_enabled!=2 || currentRpmSpeed<400) _4wdDisableRequested=0; //option changed or engine off
+			else if(carSteadyCounter>=100) fourWdSetDisabled(1);
+		}
+		if(function_4wd_disabler_enabled){ //1 or 2
 			if(_4wd_disabled>0){
 				uint8_t tempDeltaTime=0;
 				if(_4wd_disabled>1) tempDeltaTime=70;
@@ -1292,7 +1383,12 @@ if (baccableDashboardMenuVisible &&
  
                 //Set Interval: 250ms for Groups, 500ms for Couple/Single
                 //dynamicInterval = (requestedId >= UDS_STOP_ID) ? 250 : 500;
-                dynamicInterval = 250;
+                // @Shadin: Netzmark's adaptive polling: 120ms for group pages on fast ECUs, 250ms for couple/single
+                // pages, for the BCM and for multi-frame parameters.
+                dynamicInterval = (idLeft >= UDS_STOP_ID && actuallyRequestedUdsId < MAX_UDS_PARAMS &&
+                                   single_uds_params_array[actuallyRequestedUdsId].reqId > 0xFF &&
+                                   single_uds_params_array[actuallyRequestedUdsId].replyId != 0x18DAF140 &&
+                                   single_uds_params_array[actuallyRequestedUdsId].replyOffset < 3) ? 120 : 250;
  
                 // --- 2. DATA BRIDGE SYNC (The Fridge to Display) ---
                 if (idLeft < MAX_UDS_PARAMS) {
@@ -1955,7 +2051,8 @@ if (baccableDashboardMenuVisible &&
 				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[function_front_brake_forcer_master];
 				break;
 			case 14: //{'[',' ',']','4','W','D',' ','D','i','s','a','b','l','e','r',},
-				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[function_4wd_disabler_enabled];
+				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[!!function_4wd_disabler_enabled];
+				dashboard_setup_menu_array[setup_dashboardPageIndex][16]=(function_4wd_disabler_enabled==2) ? 'R' : ' ';
 				break;
 			case 15: //{'[',' ',']','C','l','e','a','r',' ','F','a','u','l','t','s',},
 				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[function_clear_faults_enabled];
@@ -2160,8 +2257,24 @@ if (baccableDashboardMenuVisible &&
 				break;
 			case 29: dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[reverseMuteFunctionEnabled]; break;
 			case 30: dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[dnaMemoryFunctionEnabled]; break;
-			case 31: dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[snifferFunctionEnabled]; break;
-			case 32: dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[elm327FunctionEnabled]; break;
+			case 31: { // @Shadin: Full charge: Off/5/10/15 cycle, moved up between DNA memory and Sniffer
+				const char *fcTxt = (fullChargeOffsetSetting==5)  ? "5  " :
+									(fullChargeOffsetSetting==10) ? "10 " :
+									(fullChargeOffsetSetting==15) ? "15 " : "Off";
+				dashboard_setup_menu_array[setup_dashboardPageIndex][13]=fcTxt[0];
+				dashboard_setup_menu_array[setup_dashboardPageIndex][14]=fcTxt[1];
+				dashboard_setup_menu_array[setup_dashboardPageIndex][15]=fcTxt[2];
+				break;
+			}
+			case 32: { // @Shadin: Oil alert: Off/1.0bar/1.5bar/2.0bar
+				const char *oilTxt = (oilPressAlertThreshold==10) ? "1.0bar" :
+									 (oilPressAlertThreshold==15) ? "1.5bar" :
+									 (oilPressAlertThreshold==20) ? "2.0bar" : "Off   ";
+				memcpy(&dashboard_setup_menu_array[setup_dashboardPageIndex][11], oilTxt, 6);
+				break;
+			}
+			case 33: dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[snifferFunctionEnabled]; break;
+			case 34: dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[elm327FunctionEnabled]; break;
 			default:
 				break;
 		}
@@ -2368,6 +2481,8 @@ if (baccableDashboardMenuVisible &&
 			case 2: //torque in NM
 				return (float)torque;
 				break;
+			case 21: // @Shadin: real SoC from BCM (0x424)
+				return (float)batteryStateOfChargeBCM;
 			case 3: //battery state of charge (%)
 				return (float)batteryStateOfCharge  * single_uds_params_array[paramId].replyScale;
 				break;
@@ -2598,8 +2713,19 @@ if (baccableDashboardMenuVisible &&
 					}
 				}
  
+	            // @Shadin: Netzmark's dynamic fuel consumption. The cache always holds L/h; it is converted here, so that
+	            // value and unit always match. Max Hold shows the highest L/h.
+	            uint8_t fuelPer100km = (currentId == UDS_ID_FUEL_CONSUMPTION && !maxHold_enabled && currentSpeed_km_h > 3.0f);
+	            if (fuelPer100km && isfinite(valToPrint)) {
+	                valToPrint = (valToPrint / currentSpeed_km_h) * 100.0f;
+	                if (valToPrint > 99.9f) valToPrint = 99.9f;
+	            }
+
 	            // --- A. ENUM/SPECIAL HANDLER ($enum or $m) ---
 	            if (*(p+1) == 'e' || *(p+4) == 'm') {
+	                if (currentId == UDS_ID_FUEL_CONSUMPTION) {
+	                    for (const char* q = fuelPer100km ? "l/100km" : "l/h"; *q && i < 63; q++) result[i++] = *q;
+	                }
 	            	uint8_t rId = (currentId < MAX_UDS_PARAMS) ? single_uds_params_array[currentId].reqId : 0;
 	                switch(rId) {
 	                    case 0x17: // Gear
@@ -2799,6 +2925,9 @@ if (baccableDashboardMenuVisible &&
 		  elm327FunctionEnabled,  //slot 32: ELM327 //elm327 function 26/08/2026
 		  dnaMemoryFunctionEnabled, // @Shadin: parameter 33 (zero-based array index 32)
 		  reverseMuteFunctionEnabled, // @Shadin: parameter 34, Boolean 0=OFF / 1=ON
+		  fullChargeFunctionEnabled, // @Shadin: parameter 35, Full Charge
+		  fullChargeOffsetSetting, // @Shadin: parameter 36, Full Charge offset setting: 0=Off, else 5/10/15
+		  oilPressAlertThreshold, // @Shadin: parameter 37, Oil alert: 0=Off, else 10/15/20 tenths of bar
 		};
         return config_store_save(params, CFG_TOTAL);
     }
@@ -2879,7 +3008,7 @@ if (baccableDashboardMenuVisible &&
  
 	uint8_t saveShownParamsOnflash(){
 		/* @Shadin: Keep the original halfword-per-4-bytes Flash layout.
-		 * Only active UDS menu bits are written (50/57 for 18-char, 52/55 for
+		 * Only active UDS menu bits are written (57/58 for 18-char, 59/57 for
 		 * 30-char display: 4 halfwords).
 		 * Zero-initialize the packed words; the unwritten tail remains erased. */
 		uint16_t params[(sizeof(shownParamsArray) + 15u) / 16u] = {0};
@@ -3071,8 +3200,8 @@ if (baccableDashboardMenuVisible &&
 					#endif
 				}
 				break;
-			case 11: //_4WD_DISABLER  (1=enabled 0=disabled)
-				if(tmpParam>1){
+			case 11: //_4WD_DISABLER  (2=enabled + automatic D<->R, 1=enabled 0=disabled)
+				if(tmpParam>2){
 					#if defined(_4WD_DISABLER)
 						return 1;
 					#else
@@ -3280,6 +3409,24 @@ if (baccableDashboardMenuVisible &&
 						return 0;
 					#endif
 				}
+				break;
+			case 35: // @Shadin: Full Charge; erased value uses user_config.h (default OFF)
+				if(tmpParam>1){
+					#ifdef FULL_CHARGE
+						return 1;
+					#else
+						return 0;
+					#endif
+				}
+				break;
+			case 36: // @Shadin: Full Charge offset setting: 0=Off, else 5/10/15. Any other
+				// (erased flash, or corrupt value) value defaults to Off, never to a charging value.
+				if(tmpParam!=0 && tmpParam!=5 && tmpParam!=10 && tmpParam!=15){
+					return 0;
+				}
+				break;
+			case 37: // @Shadin: Oil alert threshold; erased or invalid value = Off
+				if(tmpParam!=0 && tmpParam!=10 && tmpParam!=15 && tmpParam!=20) return 0;
 				break;
 			default:
 				return 0;
@@ -3562,8 +3709,9 @@ void dna_guard_set_enabled(dna_guard *g, uint8_t enabled) {
     g->manual_hold_until = 0u;
 }
 void dna_guard_arm_cycle(dna_guard *g) {
-    if (!g->enabled || g->restore_pending || g->command_sent) return;
+    if (!g->enabled || g->restore_pending) return;
     g->restore_pending = 1u;
+    g->command_sent = 0u; /* @Shadin: a restore of the previous engine run must not block the new cycle */
     g->restore_failed = 0u;
     g->enqueue_retry_used = 0u;
     g->candidate = 255u;
@@ -3613,6 +3761,7 @@ static uint8_t confirmed_return_pending;
 static volatile uint8_t manual_selection_pending;
 void dna_stageg_note_384(uint32_t millis) { seen_384=1u; last_384_ms=millis; }
 void dna_stageg_note_ignition_return(void) { if (initialized) confirmed_return_pending=1u; }
+uint8_t dna_stageg_restore_active(void) { return initialized && guard.command_sent; }
 void dna_stageg_note_manual_selection(void) { if (initialized) manual_selection_pending=1u; }
 void dna_stageg_restore_enqueue_failed(void) {
     if (initialized) dna_guard_restore_enqueue_failed(&guard);
@@ -3657,6 +3806,8 @@ int dna_stageg_tick(uint32_t millis, uint16_t rpm, uint8_t observed_mode, uint8_
         stageg_ign_diag_note_guard_request(*restore_target);
         return 1;
     }
+    /* @Shadin: Do not learn the default mode set by the car before the new cycle is recognized. */
+    if (stageg_ign_cycle_pending()) return 0;
     if (dna_guard_observe(&guard, millis, rpm, observed_mode, &save_mode)) {
         if (dna_journal_save(&dna_stm32_flash_ops, &journal, save_mode) < 0) {
             /* Guard updated its RAM copy before flash commit. Restore the

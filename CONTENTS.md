@@ -1,11 +1,11 @@
 # BACCAble – Contents and Development History
 
-**Current development version:** v3.10.7.1 (Parameter Memory and Front Park Mute, PREBUILD)
+**Current development version:** v3.12.2.2
 **Current verified release:** v3.10.7.0 VEHICLE VERIFIED (2026-12-22; tested scope)
 **Previous verified reference:** v3.9.5.0 VERIFIED (Menu Restructure)
 **Upstream:** [Gaucho BACCAble](https://github.com/gaucho1978/BACCAble) and [Netzmark BACCAble](https://github.com/netzmark/BACCAble)  
 **Custom modifications:** `@Shadin` (own changes only; upstream attribution retained)  
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-31
 
 ## Project overview
 
@@ -23,7 +23,7 @@ The following are historical decisions, not a complete inventory of either upstr
 
 **Added or refined by `@Shadin`:** ECM/BCM/ABS diagnostics, DTC logging, DNA Memory, Reverse Mute, menu and display consistency, RAM optimizations, ignition-guarded display operation and first-boot FAT initialization.
 
-**Not integrated or deliberately left unchanged:** Netzmark IBS hack (unreliable in tests), unevaluated HSE changes, Gaucho's alternative PDC/Park Mute implementation (Netzmark's works), optional brake-pedal forwarding and Park Mute control additions (the read-only brake travel display was integrated later), the reviewed 4WD improvement (not needed for this RWD configuration), and Netzmark Full Sniffer/debug extensions (discarded; original Sniffer retained). These decisions do not imply that every historical upstream feature is absent from the present firmware.
+**Not integrated or deliberately left unchanged:** Netzmark IBS hack (unreliable in tests), unevaluated HSE changes, Gaucho's alternative PDC/Park Mute implementation (Netzmark's works; only Gaucho's P-position condition was added in v3.12.2.1), optional brake-pedal forwarding and Park Mute control additions (the read-only brake travel display was integrated later), the reviewed 4WD improvement (not needed for this RWD configuration), and Gaucho's individual Sniffer debug trace points (the extended Sniffer itself was integrated in v3.12.2.1). These decisions do not imply that every historical upstream feature is absent from the present firmware.
 
 ## Current functionality
 
@@ -40,6 +40,8 @@ The following are historical decisions, not a complete inventory of either upstr
 - **Reverse Mute** uses Boolean Flash storage (`0` OFF, `1` ON); the `user_config.h` default follows the defined/commented `#define` convention.
 - Features setup and Parameters setup selections persist in Flash; unnecessary writes and inconsistent parameter handling were corrected.
 - **Smart Disable Start/Stop** acts once after the first engine start in a genuine ignition cycle. Subsequent manual Start/Stop choices are respected until the next ignition cycle.
+- **Oil alert** warns of low oil pressure at a selectable threshold (OFF / 1.0 / 1.5 / 2.0 bar; default OFF).
+- **4WD disabler** has OFF / ON / R modes; R follows manual D/R drive-mode changes.
 - Existing Netzmark Front Park Mute, ACC-related behavior, HU Text Restore and other previously accepted functions are retained.
 
 ### UDS parameters and communication (v3.10.7.0)
@@ -51,6 +53,7 @@ The following are historical decisions, not a complete inventory of either upstr
 ### Menus, display and power
 
 - The 18/30 display paths, UDS parameter navigation and menu labels are retained and corrected where necessary.
+- **Sniffer** and **ELM327** always remain the last two entries in Features setup; new entries are inserted above them.
 - Features setup and Parameters setup intentionally reach **Save&Exit** at both ends of ±10-page navigation.
 - The LED Controller menu appears only if LED support is compiled in; LED-disabled builds omit unused buffers.
 - The former RPM-triggered 39-second Audio Text clearing was removed. Dashboard/UDS periodic transmissions require fresh ignition and RFHUB RUN information, allowing Start/Stop display persistence without keeping the vehicle awake after ignition OFF.
@@ -171,6 +174,28 @@ Front Park Mute has been simplified by restoring the current upstream-style impl
 - the upstream PDC button push/release handling remains;
 - the current Netzmark upstream Park Mute logic is used for the C2 decision block (the current Gaucho source differs only in its P-position branch).
 
+### v3.12.2.1 – Selective Gaucho V.3.12.2 integration
+
+- Reviewed Gaucho commit `b5d0474` (V.3.12.2) and integrated the applicable changes while retaining existing Netzmark and `@Shadin` solutions.
+- **Oil alert** (Gaucho, adapted by `@Shadin`): BH chime and dashboard low oil pressure warning after four consecutive low readings (about 2 s) with the engine running, at most once per minute. Gaucho's fixed 2.0 bar limit is replaced by OFF / 1.0 / 1.5 / 2.0 bar in Features setup, between DNA memory and Sniffer.
+- **4WD disabler R** (Gaucho, adapted by `@Shadin`): D->R disables 4WD once the vehicle has been stationary for 1 s; R->D enables it again. Race restored automatically by DNA Memory does not trigger it.
+- Turning the 4WD disabler OFF now also resets the 4WD state. Combined `0x5AE` warnings are sent in a single frame.
+- **Extended Sniffer** (Gaucho `430a2b5`): transmitted CAN frames are logged next to received ones, the debug frame type and macros are available, the buffer grows from 16 to 64 frames and USB throughput is improved. The received-frame format is unchanged. Gaucho's own debug trace points are not included.
+- Config Store extended with the Oil alert setting; existing saved settings remain valid.
+- **Park Mute in P** (Gaucho): with the lever in P (`0x5A9` on C2) the front sensors stay muted after the brake is released, and beeping sensors are muted without braking. They are re-enabled on leaving P (D: brake released; R: after 500 ms). If `0x5A9` is not received, behavior is unchanged.
+- **SchizzaForte USB gateway fix** (Gaucho): bytes are sent to USB from the main loop instead of the UART interrupt, and noise-flagged bytes are kept. Affects only builds with `ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER` (disabled by default).
+
+### v3.12.2.2 – Selective Netzmark integration
+
+- Reviewed Netzmark commit `e4b8dd0` and integrated the applicable changes while retaining existing `@Shadin` solutions.
+- **ACC Autostart with ISC** (Netzmark): ACC states 3 (brake only) and 6 (ISC intervention) now also count as engaged; the RES distance function uses the same state.
+- **UDS reply check** (Netzmark, adapted by `@Shadin`): a value is accepted only from a positive reply to the requested DID, so late or negative replies no longer appear as another parameter.
+- **Faster group pages** (Netzmark): 120 ms polling for multi-parameter pages on fast ECUs; 250 ms elsewhere.
+- **New gasoline pages** (Netzmark): requested/actual boost, fuel consumption (l/h standing, l/100km driving), fuel level (L based on a 64 L tank, and %), cooling (water, thermostat, raw fan status) and knock corrections C1-C4. They are placed next to the related combined pages.
+- **Parameter page order** (`@Shadin`): the large display list is regrouped and the small display list follows the same order, for petrol and diesel. Page visibility is stored by position, so check it in Parameters setup after updating.
+- **DNA Memory after a quick restart** (`@Shadin`): without a power loss, the last mode is now restored however long the engine start follows ignition ON, after a very short ignition OFF, and after a short engine run. The car's default mode no longer overwrites the saved one before a new ignition cycle is recognized. Smart Disable Start/Stop uses the same recognition and benefits too.
+- Not integrated: Quick Actions / Service submenus, engine cooling control (private module, source not published), gasoline build default (engine type is selected in Features setup and saved) and battery/IBS test pages.
+
 ## Files in this archive
 
 - `firmware/ledsStripController/` – STM32CubeIDE project, C1/C2/BH configurations, source files and personal `user_config.h`.
@@ -187,5 +212,6 @@ Front Park Mute has been simplified by restoring the current upstream-style impl
 - Keep firmware version strings free of `-dev`; track verification separately.
 - Keep BUILD PASS and VEHICLE VERIFIED separate; report host tests separately and provide a complete STM32CubeIDE ZIP and patch/diff for firmware changes.
 - Maintain a single shared UDS parameter definition in `uds_parameters_large.c`; keep display-specific page definitions separate and check ID mappings, grouped parameters, cache, Max Hold and Flash compatibility when adding or changing parameters.
+- Version numbering: the first three components follow the Gaucho base version, the fourth is the `@Shadin` subversion; development iterations are marked v1, v2, v3 in archive names only.
 - Record future release changes in this file rather than creating additional version-specific Markdown documents.
 

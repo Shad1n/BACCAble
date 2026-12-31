@@ -18,8 +18,8 @@
 	uint8_t params_setup_dashboardPageIndex=0;
 	uint8_t total_pages_in_params_setup_dashboard_menu=0;
 
-	uint8_t total_pages_in_dashboard_menu_gasoline=52;
-	uint8_t total_pages_in_dashboard_menu_diesel=55;
+	uint8_t total_pages_in_dashboard_menu_gasoline=59;
+	uint8_t total_pages_in_dashboard_menu_diesel=57;
 	uint8_t currentParamElementSelection=0;
 
 /*
@@ -71,50 +71,56 @@ format string $enum for enumerator values derived from specific enum arrays
 
 	const	uds_params_couple_element uds_params_array[2][60]={
 				{ 	//Gasoline
-					{.name="Oil: $3.0f""\xB0""C, Water: $3.0f""\xB0""C",		.udsParamId={5,		42		}}, //param couple: OIL temp. and Water Temp.
-					{.name="Oil: $1.2fbar, $3.0f""\xB0""C",						.udsParamId={0,		5		}}, //param couple: OIL pressure and Oil Temp.
-					{.name="Oil: $3.0f""\xB0""C, MAir: $3.0f""\xB0""C",			.udsParamId={5,		32		}}, //param couple: OIL temp. and Water Temp.
-					{.name="Oil: $2.0fmm, Quality: $3.0f%",						.udsParamId={89,	31		}}, //param couple: OIL level and Oil Quality /* @Shadin: Fit complete numeric fields on 28 visible characters. */
-					{.name="Oil: $1.2fL, Level: $2.0fmm",						.udsParamId={28,	89		}}, //param couple: OIL quantity(L) and Oil level(mm)
-					{.name="Water: $3.0f""\xB0""C, Gearbox: $3.0f""\xB0""C",	.udsParamId={42,	33		}}, //param couple: Water temp. and Gearbox temp. /* @Shadin: Fit complete numeric fields on 28 visible characters. */
-					{.name="IC In: $3.0f""\xB0""C, Out: $3.0f""\xB0""C",		.udsParamId={23,	22		}}, //param couple: Intercooler input/output  air temperature /* @Shadin: Fit complete numeric fields on 28 visible characters. */
-					{.name="Battery: $3.1fA, SoC: $3.0f%",						.udsParamId={4,		3		}}, //param couple: Voltage and SoC
-					{.name="Battery: $2.2fV, SoC: $3.0f%",						.udsParamId={35,	3		}}, //param couple: Current and SoC
-					{.name="Batt: $3.0f%, $2.2fV, $3.1fA",						.udsParamId={254,   254		}}, //param group: Voltage, Current, SoC, /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="Oil: $3.0f""\xB0""C, Water: $3.0f""\xB0""C",		.udsParamId={5,		42		}}, //param couple: Oil temp. and Water Temp.
+					{.name="Oil: $1.2fbar, $3.0f""\xB0""C",						.udsParamId={0,		5		}}, //param couple: Oil pressure and Oil Temp.
+					{.name="Oil: $3.0f""\xB0""C, MAir: $3.0f""\xB0""C",			.udsParamId={5,		32		}}, //param couple: Oil temp. and Water Temp.
+					{.name="Oil: $2.0fmm, Quality: $3.0f%",						.udsParamId={89,	31		}}, //param couple: Oil level and Oil Quality
+					{.name="Oil: $1.2fL, Level: $2.0fmm",						.udsParamId={28,	89		}}, //param couple: Oil quantity(L) and Oil level(mm)
+					{.name="Water: $3.0f""\xB0""C, Gearbox: $3.0f""\xB0""C",	.udsParamId={42,	33		}}, //param couple: Water temp. and Gearbox temp.
+					{.name="Water: $3.0f""\xB0""C T:$3.0f% F:$5.0f",			.udsParamId={238,	238		}}, //param group: Water, thermostat, fan status (raw)
+					{.name="IC In: $3.0f""\xB0""C, Out: $3.0f""\xB0""C",		.udsParamId={23,	22		}}, //param couple: Intercooler input/output  air temperature
+					{.name="Battery: $3.1fA, SoC: $3.0f%",						.udsParamId={4,		21		}}, //param couple: Battery Current and SoC
+					{.name="Battery: $2.1fV, SoC: $3.0f% (F)",					.udsParamId={35, 	21		}}, //param couple: Battery readout (VBAT, SoC BCM); gasoline
+					{.name="Battery: $2.1fV, SoC: $3.0f% (R)",					.udsParamId={241, 	241		}}, //param group: Battery readout (VBAT, SoC BCM); pause; gasoline
+					{.name="Battery: $3.0f%, $2.1fV, $3.1fA",					.udsParamId={254,   254		}}, //param group: Battery Voltage, Current, SoC
 					{.name="Exh.: $3.0f""\xB0""C, Cat.: $3.0f""\xB0""C",		.udsParamId={40,	41		}}, //param couple: Exhaust/Catalyst air temperature
-					{.name="RAIL: $4.0fbar, GPF: $3.0f%",						.udsParamId={83,	55		}}, //param couple: Rail pressure / GPF clogging /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="RAIL: $4.0fbar, GPF: $3.0f%",						.udsParamId={83,	55		}}, //param couple: Rail pressure and GPF clogging
 					{.name="Power: $3.0fHp, $3.0fNm",							.udsParamId={1,		2		}}, //param couple: PWR and Torque
+					{.name="Fuel level: $2.1fL, $3.0f%",						.udsParamId={100,	102		}}, //param couple: Fuel level in liters (64 L tank) and %
+					{.name="Fuel cons.: $2.1f$enum",							.udsParamId={101,	101		}}, //Fuel consumption: l/h standing, l/100km driving
+					{.name="KR:$3.1f $3.1f $3.1f $3.1f",						.udsParamId={239,	239		}}, //param group: Knock corrections C1-C4
+					{.name="Boost req/act: $2.1f/$2.1fbar",						.udsParamId={97,	25		}}, //param group: Boost requested and actual pressure; appended to preserve saved page IDs
 					{.name="Engine power: $3.0fHp",								.udsParamId={1,		1		}}, //Power
 					{.name="Engine torque: $3.0fNm",							.udsParamId={2,		2		}}, //Torque
-					{.name="Brake pedal: $3.0f%", 								.udsParamId={18, 	18		}}, /* @Shadin: Gaucho brake travel; append to preserve saved page IDs. */
-					{.name="Water temperature: $3.0f""\xB0""C",					.udsParamId={42,	42		}}, //water temperature
+					{.name="Brake pedal: $3.0f%", 								.udsParamId={18, 	18		}}, //Brake travel; append to preserve saved page IDs.
+					{.name="Water temperature: $3.0f""\xB0""C",					.udsParamId={42,	42		}}, //Water temperature
 					{.name="Oil temperature: $3.0f""\xB0""C",					.udsParamId={30,	30		}}, //Oil Temperature
-					{.name="MAir oil temperature: $3.0f""\xB0""C",				.udsParamId={32,	32		}}, //Multiair Module Oil Temperature
+					{.name="MAir oil temperature: $3.0f""\xB0""C",				.udsParamId={32,	32		}}, //Multiair Oil Temperature
 					{.name="Oil pressure: $1.2fbar",							.udsParamId={29,	29		}}, //Oil Pressure
 					{.name="Oil quantity: $1.2fL",								.udsParamId={28,	28		}}, //Oil Quantity in L
 					{.name="Oil level: $2.0fmm",								.udsParamId={89,	89		}}, //Oil level in mm
-					{.name="Oil quality: $3.0f%",								.udsParamId={31,	31		}}, //Oil Quality /* @Shadin: Fit complete numeric fields on 28 visible characters. */
-					{.name="Misfires C1: $2.0f [Total:$3.0f]",					.udsParamId={91,	90		}}, //Misfire cyl1 + Total C1-C4 (gasoline)
-					{.name="Misfires C2: $2.0f [Total:$3.0f]",					.udsParamId={92,	90		}}, //Misfire cyl2 + Total C1-C4 (gasoline)
-					{.name="Misfires C3: $2.0f [Total:$3.0f]",					.udsParamId={93,	90		}}, //Misfire cyl3 + Total C1-C4 (gasoline)
-					{.name="Misfires C4: $2.0f [Total:$3.0f]",					.udsParamId={94,	90		}}, //Misfire cyl4 + Total C1-C4 (gasoline)
-					{.name="Misfires: $2.0f, $2.0f, $2.0f, $2.0f",				.udsParamId={255,   255		}}, //Misfires 1 + 2 + 3 + 4 (gasoline)
+					{.name="Oil quality: $3.0f%",								.udsParamId={31,	31		}}, //Oil Quality
+					{.name="Misfires C1: $2.0f [Total:$3.0f]",					.udsParamId={91,	90		}}, //Misfire cyl1 and Total C1-C4 (gasoline)
+					{.name="Misfires C2: $2.0f [Total:$3.0f]",					.udsParamId={92,	90		}}, //Misfire cyl2 and Total C1-C4 (gasoline)
+					{.name="Misfires C3: $2.0f [Total:$3.0f]",					.udsParamId={93,	90		}}, //Misfire cyl3 and Total C1-C4 (gasoline)
+					{.name="Misfires C4: $2.0f [Total:$3.0f]",					.udsParamId={94,	90		}}, //Misfire cyl4 and Total C1-C4 (gasoline)
+					{.name="Misfires: $2.0f, $2.0f, $2.0f, $2.0f",				.udsParamId={255,   255		}}, //param group: Misfires 1 and 2 and 3 and 4 (gasoline)
 					{.name="Misfires total: $3.0f",								.udsParamId={90,	90		}}, //Total misfire C1-C4 (gasoline)
 					{.name="Boost pressure: $1.1fbar",							.udsParamId={25,	25		}}, //Boost Pressure calculated from Absolute pressure
 					{.name="Boost abs. pressure: $1.1fbar",						.udsParamId={24,	24		}}, //Boost Absolute Pressure
-					{.name="IC In temperature: $3.0f""\xB0""C",					.udsParamId={23,	23		}}, //Intercooler input  air temperature /* @Shadin: Fit complete numeric fields on 28 visible characters. */
-					{.name="IC Out temperature: $3.0f""\xB0""C",				.udsParamId={22,	22		}}, //Intercooler output air temperature /* @Shadin: Fit complete numeric fields on 28 visible characters. */
-					{.name="Gearbox temperature: $3.0f""\xB0""C",				.udsParamId={33,	33		}}, //Gearbox Temperature /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="IC In temperature: $3.0f""\xB0""C",					.udsParamId={23,	23		}}, //Intercooler input  air temperature
+					{.name="IC Out temperature: $3.0f""\xB0""C",				.udsParamId={22,	22		}}, //Intercooler output air temperature
+					{.name="Gearbox temperature: $3.0f""\xB0""C",				.udsParamId={33,	33		}}, //Gearbox Temperature
 					{.name="Exh. gas temperature: $3.0f""\xB0""C",				.udsParamId={40,	40		}}, //Exaust gas temperature
-					{.name="Catalyst temperature: $3.0f""\xB0""C",				.udsParamId={41,	41		}}, //catalytic converter temperature sensor
+					{.name="Catalyst temperature: $3.0f""\xB0""C",				.udsParamId={41,	41		}}, //Catalytic converter temperature sensor
 					{.name="Battery voltage: $2.1fV",							.udsParamId={35,	35		}}, //Battery Voltage
 					{.name="Battery current: $2.1fA",							.udsParamId={4,		4		}}, //Battery Current
-					{.name="Battery SoC: $3.0f%",								.udsParamId={34,	34		}}, //Battery State Of Charge /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="Battery SoC: $3.0f%",								.udsParamId={34,	34		}}, //Battery State Of Charge
 					{.name="RAIL pressure: $4.0fbar",							.udsParamId={83,	83		}}, //Rail pressure
-					{.name="GPF clogging: $3.0f%",								.udsParamId={55,	55		}}, //GPF clogging percentage /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="GPF clogging: $3.0f%",								.udsParamId={55,	55		}}, //GPF clogging percentage
 					{.name="A/C pressure: $2.2fbar",							.udsParamId={36,	36		}}, //Air Conditioner Pressure
 					{.name="Engine time ON: $3.1fm",							.udsParamId={37,	37		}}, //Time Since engine on
-					{.name="Last programmed: $5.0fkm",							.udsParamId={27,	27		}}, //distance since last time odometer was zeroized
+					{.name="Last programmed: $5.0fkm",							.udsParamId={27,	27		}}, //Distance since last time odometer was zeroized
 					{.name="Seatbelt alarm: $enum",								.udsParamId={13,	13		}}, //SeatBelt Alarm
 					{.name="0-100km/h: $2.2fs",									.udsParamId={9,		9		}}, //0-100km/h time statistic
 					{.name="Best 0-100km/h: $2.2fs",							.udsParamId={11,	11		}}, //0-100km/h Best time statistic
@@ -123,76 +129,66 @@ format string $enum for enumerator values derived from specific enum arrays
 					{.name="Actual speed: $3.0fkm/h",							.udsParamId={7,		7		}}, //Speed
 					{.name="Drive style: $enum",								.udsParamId={15,	15		}}, //Drive Style
 					{.name="Actual gear: $enum",								.udsParamId={6,		6		}}, //Current Gear
-//					{.name="Oil: $1.2fbar, Water: $3.0f""\xB0""C",				.udsParamId={0,		42		}}, //param couple: OIL pressure and Water Temp.
-//					{.name="Turbo sensor volt.: $2.2fV",						.udsParamId={26,	26		}}, //Turbo Sensor Voltage
-//					{.name="RAM: $5.0fB",										.udsParamId={16,	16		}}, //Free RAM
-//					{.name="OVER RPM: $3.1fsec",								.udsParamId={38,	38		}}, //elapsed time in engine overspeed condition
-//					{.name="OVER RPM: $6.0f",									.udsParamId={39,	39		}}, //number of times of engine overspeed condition
-//					{.name="Knock sensore voltage: $4.3fmV",					.udsParamId={43,	43		}}, //head knock sensor voltage
-//					{.name="Key ID: $4.0f",										.udsParamId={44,	44		}}, //inserted Key ID
-//					{.name="1. Spark advance $1.2fdeg",							.udsParamId={45,	45		}}, //Cylinder correction
-//					{.name="2. Spark advance $1.2fdeg",							.udsParamId={46,	46		}}, //Cylinder correction
-//					{.name="3. Spark advance $1.2fdeg",							.udsParamId={47,	47		}}, //Cylinder correction
-//					{.name="4. Spark advance $1.2fdeg",							.udsParamId={48,	48		}}, //Cylinder correction
+					{.name="Free RAM: $5.0fB",									.udsParamId={16,	16		}}, //Free RAM
 
 				},{ //diesel
 					{.name="Power: $3.0fHp, $3.0fNm",							.udsParamId={1,		2		}}, //param couple: PWR and Torque
 					{.name="Oil: $1.2fbar, $3.0f""\xB0""C",						.udsParamId={0,		5		}}, //param couple: OIL pressure and Oil Temp.
 					{.name="Oil: $3.0f""\xB0""C, Water: $3.0f""\xB0""C",		.udsParamId={5,		68		}}, //param couple: OIL temp. and Water Temp.
-					{.name="Oil: $2.0fmm, $3.0f%",								.udsParamId={64,	63		}}, //param couple: OIL level and Oil Quality /* @Shadin: Fit complete numeric fields on 28 visible characters. */
-					{.name="Battery: $3.1fA, SoC: $3.0f%",						.udsParamId={4,		3		}}, //param couple: Voltage and SoC
-					{.name="Battery: $2.1fV, SoC: $3.0f%",						.udsParamId={62,	3		}}, //param couple: Current and SoC
-					{.name="Battery: $3.0f%, $2.1fV, $3.1fA",					.udsParamId={253,   253		}}, //param group: SoC, Voltage, Current
-					{.name="DPF clogging: $3.0f% $3.0f""\xB0""C",				.udsParamId={55,	56		}}, //param couple: DPF clogging percentage and temperature /* @Shadin: Fit complete numeric fields on 28 visible characters. */
-					{.name="Regen status $3.0f% $3.0f""\xB0""C",				.udsParamId={57,	56		}}, //param couple: DPF regeneration progress percentage and temperature /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="Oil: $2.0fmm, $3.0f%",								.udsParamId={64,	63		}}, //param couple: OIL level and Oil Quality
+					{.name="Battery: $3.1fA, SoC: $3.0f%",						.udsParamId={4,		21		}}, //param couple: Battery Voltage and SoC
+					{.name="Battery: $2.1fV, SoC: $3.0f% (F)",					.udsParamId={62, 	21		}}, //param couple: Battery readout (VBAT, SoC BCM), diesel
+					{.name="Battery: $2.1fV, SoC: $3.0f% (R)",					.udsParamId={240, 	240		}}, //param group: Battery readout (VBAT, SoC BCM); pause; diesel
+					{.name="Battery: $3.0f%, $2.1fV, $3.1fA",					.udsParamId={253,   253		}}, //param group: Battery SoC, Voltage, Current
+					{.name="DPF clogging: $3.0f% $3.0f""\xB0""C",				.udsParamId={55,	56		}}, //param couple: DPF clogging percentage and temperature
+					{.name="Regen status $3.0f% $3.0f""\xB0""C",				.udsParamId={57,	56		}}, //param couple: DPF regeneration progress percentage and temperature
 					{.name="Engine power: $3.0fHp",								.udsParamId={1,		1		}}, //Power
 					{.name="Engine torque: $3.0fNm",							.udsParamId={2,		2		}}, //Torque
-					{.name="Brake pedal: $3.0f%", 								.udsParamId={18, 	18		}}, /* @Shadin: Gaucho brake travel; append to preserve saved page IDs. */
-					{.name="Water temperature $3.0f""\xB0""C",					.udsParamId={68,	68		}}, //water temperature
+					{.name="Brake pedal: $3.0f%", 								.udsParamId={18, 	18		}}, //Brake travel; append to preserve saved page IDs.
+					{.name="Water temperature $3.0f""\xB0""C",					.udsParamId={68,	68		}}, //Water temperature
 					{.name="Oil temperature: $3.0f""\xB0""C",					.udsParamId={5,		5		}}, //Oil temperature
 					{.name="Oil pressure: $1.2fbar",							.udsParamId={0,		0		}}, //Oil pressure
 					{.name="Oil quantity: $2.0fmm",								.udsParamId={64,	64		}}, //Oil quantity in mm
-					{.name="Oil quality: $3.0f%",								.udsParamId={63,	63		}}, //Oil Quality /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="Oil quality: $3.0f%",								.udsParamId={63,	63		}}, //Oil Quality
 					{.name="Turbo pressure req. $1.1fbar",						.udsParamId={76,	76		}}, //Turbo Request pressure
-					{.name="Turbo request: $3.0f%",								.udsParamId={77,	77		}}, //Turbo Request percentage /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="Turbo request: $3.0f%",								.udsParamId={77,	77		}}, //Turbo Request percentage
 					{.name="Turbo temperature: $3.0f""\xB0""C",					.udsParamId={78,	78		}}, //Turbo temperature
 					{.name="Turbo pressure: $1.1fbar",							.udsParamId={79,	79		}}, //Turbo pressure
-					{.name="Turbo percentage: $3.0f%",							.udsParamId={80,	80		}}, //Turbo percentage /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="Turbo percentage: $3.0f%",							.udsParamId={80,	80		}}, //Turbo percentage
 					{.name="Boost pressure req.: $1.1fbar",						.udsParamId={81,	81		}}, //Boost Request pressure
 					{.name="Boost sensore voltage $1.2fV",						.udsParamId={82,	82		}}, //Boost sensor voltage
 					{.name="DPF temperature: $3.0f""\xB0""C",					.udsParamId={56,	56		}}, //DPF Temperature
-					{.name="DPF regen. status: $3.0f%",							.udsParamId={57,	57		}}, //DPF regeneration progress percentage /* @Shadin: Fit complete numeric fields on 28 visible characters. */
-					{.name="DPF clogging $3.0f%",								.udsParamId={55,	55		}}, //DPF clogging percentage /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="DPF regen. status: $3.0f%",							.udsParamId={57,	57		}}, //DPF regeneration progress percentage
+					{.name="DPF clogging $3.0f%",								.udsParamId={55,	55		}}, //DPF clogging percentage
 					{.name="Regeneration: $enum",								.udsParamId={8,		8		}}, //DPF regeneration type
 					{.name="Last regeneration: $5.0fkm",						.udsParamId={58,	58		}}, //DPF last regeneration distance in km
 					{.name="NR. of regens: $3.0f",								.udsParamId={59,	59		}}, //DPF total number of regenerations
 					{.name="Mean regen distance: $5.0fkm",						.udsParamId={60,	60		}}, //DPF mean regeneration distance in km
 					{.name="Mean regen duration: $3.0fmin",						.udsParamId={61,	61		}}, //DPF mean regeneration duration in minutes
-					{.name="EGR command $3.0f%",								.udsParamId={73,	73		}}, //EGR command /* @Shadin: Fit complete numeric fields on 28 visible characters. */
-					{.name="EGR status $3.0f%",									.udsParamId={74,	74		}}, //EGR status /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="EGR command $3.0f%",								.udsParamId={73,	73		}}, //EGR command
+					{.name="EGR status $3.0f%",									.udsParamId={74,	74		}}, //EGR status
 					{.name="Adblue quantity: $2.1fL",							.udsParamId={65,	65		}}, //Adblue quantity in Liters
-					{.name="Adblue quantity: $3.0f%",							.udsParamId={66,	66		}}, //Adblue quantity in percentage /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="Adblue quantity: $3.0f%",							.udsParamId={66,	66		}}, //Adblue quantity in percentage
 					{.name="RAIL pressure: $4.0fbar",							.udsParamId={83,	83		}}, //Rail pressure
 					{.name="Debimeter temp.:$3.0f""\xB0""C",					.udsParamId={88,	88		}}, //Debimeter temperature
-					{.name="Gearbox temperature: $3.0f""\xB0""C",				.udsParamId={33,	33		}}, //gearbox temperature /* @Shadin: Fit complete numeric fields on 28 visible characters. */
-					{.name="Exh. gas temperature: $3.0f""\xB0""C",				.udsParamId={67,	67		}}, //exhaust gas temperature (turbo input)
+					{.name="Gearbox temperature: $3.0f""\xB0""C",				.udsParamId={33,	33		}}, //gearbox temperature
+					{.name="Exh. gas temperature: $3.0f""\xB0""C",				.udsParamId={67,	67		}}, //Exhaust gas temperature (turbo input)
 					{.name="Diesel temperature: $3.0f""\xB0""C",				.udsParamId={84,	84		}}, //Diesel temperature
 					{.name="Fuel consume: $2.2fL/h",							.udsParamId={87,	87		}}, //Fuel Consume
 					{.name="A/C pressure: $2.2fbar",							.udsParamId={86,	86		}}, //Air conditioner pressure
 					{.name="Battery voltage: $2.1fV",							.udsParamId={62,	62		}}, //Battery Voltage
 					{.name="Battery current: $4.1fA",							.udsParamId={4,		4		}}, //Battery current
-					{.name="Battery SoC: $3.0f%",								.udsParamId={3,		3		}}, //Battery State Of Charge percentage /* @Shadin: Fit complete numeric fields on 28 visible characters. */
+					{.name="Battery SoC: $3.0f%",								.udsParamId={21,	21		}}, //Battery State Of Charge percentage
 					{.name="Last distance: $5.0fkm",							.udsParamId={85,	85		}}, //Distance in km since last odometer reset
 					{.name="Seatbelt alarm: $enum",								.udsParamId={13,	13		}}, //Seatbelt Alarm Status
 					{.name="0-100km/h: $2.2fs",									.udsParamId={9,		9		}}, //0-100km/h time statistic
 					{.name="Best 0-100km/h: $2.2fs",							.udsParamId={11,	11		}}, //0-100km/h Best time statistic
 					{.name="100-200km/h: $2.2fs",								.udsParamId={10,	10		}}, //100-200km/h time statistic
 					{.name="Best 100-200km/h: $2.2fs",							.udsParamId={12,	12		}}, //100-200km/h Best time statistic
-					{.name="Actual speed: $3.0fkm/h",							.udsParamId={7,		7		}}, //speed
+					{.name="Actual speed: $3.0fkm/h",							.udsParamId={7,		7		}}, //Speed
 					{.name="Drive style: $enum",								.udsParamId={15,	15		}}, //Drive Style
-					{.name="Actual gear: $enum",								.udsParamId={6,		6		}}, //current gear
-//					{.name="Oil: $1.2fbar, Water: $3.0f""\xB0""C",				.udsParamId={0,		68		}}, //param couple: OIL pressure and Water Temp.
-//					{.name="RAM: $5.0fB",										.udsParamId={16,	16		}}, //Free RAM
+					{.name="Actual gear: $enum",								.udsParamId={6,		6		}}, //Current gear
+					{.name="Free RAM: $5.0fB",									.udsParamId={16,	16		}}, //Free RAM
 				}
 	};
 
@@ -243,10 +239,12 @@ Warning: Left slot rules and illegal combinations are protected in the code:
 
 	const uds_params_group_element uds_params_groups_array[] = {
 	    { 255, {91, 92, 93, 94}},	// Group Misfire C1-C4
-	    { 254, {3, 35, 4, 200}},	// Group Battery: SoC, Voltage, Current (Petrol)
-	    { 253, {3, 62, 4, 200}},	// Group Battery: SoC, Voltage, Current (Diesel)
-//		{ 252, {35, 34, 96, 200}},	// Group VBAT-UDS, SoC-UDS-BCM, IBS-temperature v1
-//		{ 251, {35, 34, 96, 200}},	// Group VBAT-UDS, SoC-UDS-BCM, IBS-temperature	v2
+	    { 254, {21, 35, 4, 200}},	// Group Battery: SoC, Voltage, Current (Petrol)
+	    { 253, {21, 62, 4, 200}},	// Group Battery: SoC, Voltage, Current (Diesel)
+		{ 241, {35, 21, 200, 200}},	// Live battery readout page: VBAT, SoC BCM (gasoline)
+		{ 240, {62, 21, 200, 200}},	// Live battery readout page: VBAT, SoC BCM (diesel)
+	    { 239, {45, 46, 47, 48}},	// Group Knock corrections C1-C4 (gasoline)
+	    { 238, {42, 98, 99, 200}},	// Group Cooling: water, thermostat, fan (gasoline)
 //	    { 201, {x,  y, v, z}}, 				// Starting address
 		{ 200, {200, 200, 200, 200}}											// Guard (STOP) (it's programmable ignored so don't use it but don't change also)
 //		{ UDS_STOP_ID, {UDS_STOP_ID, UDS_STOP_ID, UDS_STOP_ID, UDS_STOP_ID}}	// Guard (STOP) (it's programmable ignored so don't use it but don't change also)
@@ -256,7 +254,7 @@ Warning: Left slot rules and illegal combinations are protected in the code:
 The LARGE_DISPLAY superset supplies stable IDs; page order and Flash visibility
 remain display-specific. Explicit indices prevent insertion from renumbering IDs.
 ID 54 uses the large-display 0.001 scale (short table had 0,001).
-IDs 98 and 99 are free; 200+ remain group IDs.
+IDs 97 to 102 follow Netzmark; 200+ remain group IDs.
 */
 
 const uds_param_single_element single_uds_params_array[MAX_UDS_PARAMS] = {
@@ -278,7 +276,7 @@ const uds_param_single_element single_uds_params_array[MAX_UDS_PARAMS] = {
 		[15] = {.reqId=0x20,		.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,		.replyScale=1,				.replyScaleOffset=0,	.replyDecimalDigits=2,	.replyMeasurementUnit={' ', }							}, //15		Drive Style
 		[16] = {.reqId=0x21,		.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,		.replyScale=1,				.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'B', }							}, //16		Free RAM
 		[17] = {.reqId=0x22,		.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,		.replyScale=1,				.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={' ', }							}, //17		Selected Pedal Map
-		[18] = {.reqId=0x23,		.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,		.replyScale=1,				.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'%', }							}, //18 Brake Pedal Press (@Shadin: Gaucho V.3.10.7 reads 0x107 directly on C1)
+		[18] = {.reqId=0x23,		.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,		.replyScale=1,				.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'%', }							}, //18 	Brake Pedal Press (@Shadin: Gaucho V.3.10.7 reads 0x107 directly on C1)
 		[19] = {.reqId=0x24,		.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,		.replyScale=1,				.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'B', }							}, //19		byte2 of 41A
 		[20] = {.reqId=0x25,		.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,		.replyScale=1,				.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'B', }							}, //20		byte3 of 41A
 		[21] = {.reqId=0x26,		.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000424,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,		.replyScale=1,				.replyScaleOffset=0,	.replyDecimalDigits=0, .replyMeasurementUnit={'%',	} 							}, //21		SoC from BCM (0x424) (@Shadin: reserved; no native getter or active page)
@@ -298,17 +296,17 @@ const uds_param_single_element single_uds_params_array[MAX_UDS_PARAMS] = {
 		[35] = {.reqId=0x18DA40F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x03221004),   .replyId=0x18DAF140,    .replyLen=1,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.1,            .replyScaleOffset=0,    .replyDecimalDigits=1,  .replyMeasurementUnit={'V',}							}, //35		battery voltage (gasoline)
 		[36] = {.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x0322192F),	.replyId=0x18DAF110,	.replyLen=2,	.replyOffset=0,	.replyValOffset=0,		.replyScale=0.01,			.replyScaleOffset=0,	.replyDecimalDigits=1,	.replyMeasurementUnit={'b','a','r',}					}, //36		air conditioner pressure (gasoline)
 		[37] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x03221009),   .replyId=0x18DAF110,    .replyLen=2,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.25,           .replyScaleOffset=0,    .replyDecimalDigits=1,  .replyMeasurementUnit={'m',}                            }, //37		time since engine ON (gasoline)
-		[38] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x03222006),   .replyId=0xDA18F110,    .replyLen=2,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.01,           .replyScaleOffset=0,    .replyDecimalDigits=2,  .replyMeasurementUnit={'s',}							}, //38		time spent in engine overspeed (gasoline)
+		[38] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x03222006),   .replyId=0x18DAF110,    .replyLen=2,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.01,           .replyScaleOffset=0,    .replyDecimalDigits=2,  .replyMeasurementUnit={'s',}							}, //38		time spent in engine overspeed (gasoline)
 		[39] = {.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03222004),   .replyId=0x18DAF110,    .replyLen=1,    .replyOffset=0, .replyValOffset=0,      .replyScale=1,              .replyScaleOffset=0,    .replyDecimalDigits=0,  .replyMeasurementUnit={' ',}							}, //39		engine overspeed number of times (gasoline)
 		[40] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x032218BA),   .replyId=0x18DAF110,    .replyLen=1,    .replyOffset=0, .replyValOffset=0,      .replyScale=5,           	.replyScaleOffset=-50,  .replyDecimalDigits=0,  .replyMeasurementUnit={0xB0,'C',}                       }, //40		exhaust gas temperature (gasoline)
 		[41] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x03221837),   .replyId=0x18DAF110,    .replyLen=1,    .replyOffset=0, .replyValOffset=0,    	.replyScale=5,              .replyScaleOffset=-50,  .replyDecimalDigits=1,  .replyMeasurementUnit={0xB0,'C',}                       }, //41		Catalytic sensor temperature (gasoline)
 		[42] = {.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03221003),	.replyId=0x18DAF110,	.replyLen=1,	.replyOffset=0, .replyValOffset=0,		.replyScale=1,			    .replyScaleOffset=-40,	.replyDecimalDigits=1,	.replyMeasurementUnit={0xB0,'C',}						}, //42		Water temperature (gasoline)
 		[43] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x03221841),   .replyId=0x18DAF110,    .replyLen=1,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.125,          .replyScaleOffset=0,    .replyDecimalDigits=3,  .replyMeasurementUnit={'m','V',}						}, //43		head knock (gasoline)
 		[44] = {.reqId=0x18DA40F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x03220131),   .replyId=0x18DAF140,    .replyLen=1,    .replyOffset=0, .replyValOffset=0,      .replyScale=1,              .replyScaleOffset=0,    .replyDecimalDigits=0,  .replyMeasurementUnit={' ',}							}, //44		Key ID (gasoline)
-		[45] = {.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x0322186C),   .replyId=0x18DAF110,    .replyLen=1,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.0625,         .replyScaleOffset=0,    .replyDecimalDigits=3,  .replyMeasurementUnit={'d','e','g',}                    }, //45		cylinder1 correction (gasoline)
-		[46] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x0322186D),   .replyId=0x18DAF110,    .replyLen=1,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.0625,         .replyScaleOffset=0,    .replyDecimalDigits=3,  .replyMeasurementUnit={'d','e','g',}					}, //46		cylinder2 correction (gasoline)
-		[47] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x0322186E),   .replyId=0x18DAF110,    .replyLen=1,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.0625,         .replyScaleOffset=0,    .replyDecimalDigits=3,  .replyMeasurementUnit={'d','e','g',}					}, //47		cylinder3 correction (gasoline)
-		[48] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x0322186F),   .replyId=0x18DAF110,    .replyLen=1,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.0625,         .replyScaleOffset=0,    .replyDecimalDigits=3,  .replyMeasurementUnit={'d','e','g',}					}, //48		cylinder4 correction (gasoline)
+		[45] = {.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x0322186C),   .replyId=0x18DAF110,    .replyLen=2,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.0625,         .replyScaleOffset=0,    .replyDecimalDigits=3,  .replyMeasurementUnit={'d','e','g',}                    }, //45		cylinder1 correction (gasoline)
+		[46] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x0322186D),   .replyId=0x18DAF110,    .replyLen=2,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.0625,         .replyScaleOffset=0,    .replyDecimalDigits=3,  .replyMeasurementUnit={'d','e','g',}					}, //46		cylinder2 correction (gasoline)
+		[47] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x0322186E),   .replyId=0x18DAF110,    .replyLen=2,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.0625,         .replyScaleOffset=0,    .replyDecimalDigits=3,  .replyMeasurementUnit={'d','e','g',}					}, //47		cylinder3 correction (gasoline)
+		[48] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x0322186F),   .replyId=0x18DAF110,    .replyLen=2,    .replyOffset=0, .replyValOffset=0,      .replyScale=0.0625,         .replyScaleOffset=0,    .replyDecimalDigits=3,  .replyMeasurementUnit={'d','e','g',}					}, //48		cylinder4 correction (gasoline)
 		[49] = {.reqId=0x18DA10F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x032218F0),   .replyId=0x18DAF110,    .replyLen=1,    .replyOffset=0, .replyValOffset=0,      .replyScale=1,              .replyScaleOffset=0,    .replyDecimalDigits=0,  .replyMeasurementUnit={' ',}							}, //49		drive style selector position (gasoline)
 		[50] = {.reqId=0x18DAC7F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x022240B3),   .replyId=0x18DAF1C7,    .replyLen=1,    .replyOffset=4, .replyValOffset=-50,    .replyScale=1,              .replyScaleOffset=0,    .replyDecimalDigits=1,  .replyMeasurementUnit={0xB0,'C'}						}, //50		front right tyre pressure (not implemented now)
 		[51] = {.reqId=0x18DAC7F1,	.reqLen=4,  .reqData=SWAP_UINT32(0x022230B4),   .replyId=0x18DAF1C7,    .replyLen=1,    .replyOffset=4, .replyValOffset=-50,    .replyScale=1,              .replyScaleOffset=0,    .replyDecimalDigits=1,  .replyMeasurementUnit={0xB0,'C'}						}, //51		rear right tyre pressure (not implemented now)
@@ -357,5 +355,10 @@ const uds_param_single_element single_uds_params_array[MAX_UDS_PARAMS] = {
 		[94] = {.reqId=0x18DA10F1, 	.reqLen=4,	.reqData=SWAP_UINT32(0x03222804),	.replyId=0x18DAF110,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,		.replyScale=1,				.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={' ',}							}, //94		@netzmark: Cyl 4 misfire (gasoline)
 		[95] = {.reqId=0x18DA10F1, 	.reqLen=4, 	.reqData=SWAP_UINT32(0x032219BD),	.replyId=0x18DAF110,	.replyLen=1,	.replyOffset=0, .replyValOffset=0,		.replyScale=1,				.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'%',}							}, //95		@netzmark: battery percentage from ECM (gasoline)
 		[96] = {.reqId=0x18DA40F1, 	.reqLen=4, 	.reqData=SWAP_UINT32(0x03221005), 	.replyId=0x18DAF140, 	.replyLen=1,	.replyOffset=2, .replyValOffset=-60,	.replyScale=1,				.replyScaleOffset=0, 	.replyDecimalDigits=0, 	.replyMeasurementUnit={0xB0,'C',}						}, //96		@netzmark: IBS battery temperature
-		[97] = {.reqId=0x18DA40F1, 	.reqLen=4, 	.reqData=SWAP_UINT32(0x03221005), 	.replyId=0x18DAF140, 	.replyLen=1, 	.replyOffset=10,.replyValOffset=-40, 	.replyScale=1, 				.replyScaleOffset=0, 	.replyDecimalDigits=0, 	.replyMeasurementUnit={0xB0,'C',}						}, //97 	@netzmark: IBS battery temperature MY21 test
+		[97] = {.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03221959),	.replyId=0x18DAF110,	.replyLen=2,	.replyOffset=0,	.replyValOffset=0,		.replyScale=0.001,			.replyScaleOffset=-1,	.replyDecimalDigits=1,	.replyMeasurementUnit={'b','a','r',}					}, //97		@netzmark: Boost pressure requested (gasoline)
+		[98] = {.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03221303),	.replyId=0x18DAF110,	.replyLen=2,	.replyOffset=0,	.replyValOffset=0,		.replyScale=0.0015259022,	.replyScaleOffset=0,	.replyDecimalDigits=1,	.replyMeasurementUnit={'%',}							}, //98		@netzmark: Electronic thermostat PWM (gasoline)
+		[99] = {.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03221931),	.replyId=0x18DAF110,	.replyLen=2,	.replyOffset=0,	.replyValOffset=0,		.replyScale=1,				.replyScaleOffset=0,	.replyDecimalDigits=1,	.replyMeasurementUnit={' ',}							}, //99		@netzmark: Radiator fan status, raw (gasoline)
+		[100] = {.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03221001),	.replyId=0x18DAF110,	.replyLen=1,	.replyOffset=0,	.replyValOffset=0,		.replyScale=0.25098039,		.replyScaleOffset=0,	.replyDecimalDigits=1,	.replyMeasurementUnit={'L',}							}, //100	@netzmark: Fuel level in liters, 64 L tank (gasoline)
+		[101] = {.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03221942),	.replyId=0x18DAF110,	.replyLen=1,	.replyOffset=0,	.replyValOffset=0,		.replyScale=0.1,			.replyScaleOffset=0,	.replyDecimalDigits=1,	.replyMeasurementUnit={'L','/','h',}					}, //101	@netzmark: Fuel consumption (gasoline); ID used in functions_C1baccable.c
+		[102] = {.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03221001),	.replyId=0x18DAF110,	.replyLen=1,	.replyOffset=0,	.replyValOffset=0,		.replyScale=0.39215686,		.replyScaleOffset=0,	.replyDecimalDigits=1,	.replyMeasurementUnit={'%',}							}, //102	@netzmark: Fuel level in % (gasoline)
 };

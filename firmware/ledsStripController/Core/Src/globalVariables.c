@@ -221,8 +221,8 @@ const char *FW_VERSION=_FW_VERSION;
 
 	};
 	uint8_t setup_dashboardPageIndex=0;
-	uint8_t total_pages_in_setup_dashboard_menu=33; //elm327 function 26/08/2026 - was 30, ELM327 entry added
-	uint8_t dashboard_setup_menu_array[33][30]={ //elm327 function 26/08/2026 - was [30], the array was full
+	uint8_t total_pages_in_setup_dashboard_menu=35; /* @Shadin: Full Charge, Oil alert added */ //elm327 function 26/08/2026 - was 30, ELM327 entry added
+	uint8_t dashboard_setup_menu_array[35][30]={ //elm327 function 26/08/2026 - was [30], the array was full
 			{'S','a','v','e','&','E','x','i','t',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' '},
 			{'O',' ',' ','S','t','a','r','t','&','S','t','o','p',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' '},
 			{'L','a','u','n','c','h',' ','t','o','r','q','u','e',' ','1','0','0','N','m',' ',' ',' ',' ',' ',' ',' '},
@@ -254,6 +254,9 @@ const char *FW_VERSION=_FW_VERSION;
 			{'O',' ',' ','F','r','o','n','t',' ','P','a','r','k',' ','M','u','t','e',' ',' ',' ',' ',' ',' ',' ',' ',},
             {'O',' ',' ','R','e','v','e','r','s','e',' ','m','u','t','e',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',},
 			{'O',' ',' ','D','N','A',' ','m','e','m','o','r','y',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',},
+			{'F','u','l','l',' ','c','h','a','r','g','e',':',' ','O','f','f',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',}, // @Shadin: moved up between DNA memory and Sniffer; state text (Off/5/10/15) written at indices 13-15
+			{'O','i','l',' ','a','l','e','r','t',':',' ','O','f','f',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',}, // @Shadin: Off/1.0bar/1.5bar/2.0bar written at indices 11-16
+			/* @Shadin: Sniffer and ELM327 always stay the last two entries; add new ones above this line. */
 			{'O',' ',' ','S','n','i','f','f','e','r',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',},
 			{'O',' ',' ','E','L','M','3','2','7',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',},
 
@@ -270,6 +273,15 @@ const char *FW_VERSION=_FW_VERSION;
 	uint8_t waterTemperature; 	//water temperature in celsius degrees (to correct by offset)
 	int16_t torque; 			//torque
 	uint8_t batteryStateOfCharge=0; //battery charge %
+	/* @Shadin: Full Charge */
+	uint8_t oilPressAlertThreshold=0; // @Shadin: 0=Off, else 10/15/20 tenths of bar
+	uint8_t _4wdLastDNAmode=0xFF; // @Shadin
+	uint8_t _4wdDisableRequested=0; // @Shadin
+	uint8_t fullChargeFunctionEnabled=0;
+	uint8_t fullChargeOffsetSetting=0; // @Shadin: 0=Off, else 5/10/15
+	uint8_t batteryStateOfChargeBCM=0; // @Shadin: real SoC from BCM frame 0x424
+	uint8_t last_424_raw_data[8]={0};  // @Shadin
+	volatile uint8_t new_424_flag=0;   // @Shadin
 	uint16_t batteryCurrent; 		//battery current (to be converted in Amps)
 	uint8_t transmissionTemperature;
 	uint8_t uds_parameter_request_msg_data[8];
@@ -313,7 +325,7 @@ const char *FW_VERSION=_FW_VERSION;
 	uint8_t function_read_faults_enabled=1;
 
 	//_4WD_DISABLER_ENABLED
-	uint8_t function_4wd_disabler_enabled=1; //default enabled . stored in flash
+	uint8_t function_4wd_disabler_enabled=1; //0=disabled, 1=enabled (menu only), 2="4WD Disabler R". stored in flash
 	CAN_TxHeaderTypeDef driveTrainControlModuleResetMsgHeader[4]={{.IDE=CAN_ID_EXT, .RTR = CAN_RTR_DATA, .ExtId=0x18DA1AF1, .DLC=3},{.IDE=CAN_ID_EXT, .RTR = CAN_RTR_DATA, .ExtId=0x18DA1AF1, .DLC=7},{.IDE=CAN_ID_EXT, .RTR = CAN_RTR_DATA, .ExtId=0x18DA1AF1, .DLC=3},{.IDE=CAN_ID_EXT, .RTR = CAN_RTR_DATA, .ExtId=0x18DA1AF1, .DLC=3}};
 	uint8_t driveTrainControlModuleResetMsgData[4][8]= {{0x02, 0x11, 0x01,},{0x06, 0x2F, 0x2A, 0xAA, 0x03, 0x00, 0x00,},{0x02, 0x3E, 0x80,},{0x02, 0x10, 0x03,}}; //from last to first we have: diag session, tester present, IO Control - Short Term Adjustment(set front torque to 0), reset ECU
 	uint32_t last_sent_drive_train_msg_time=0;
@@ -635,6 +647,7 @@ uint8_t  show_4wd_disabled_overlay = 0;       // 4wd constraint relax change 24/
 	uint8_t  snifferRingBuffer[SNIFFER_BUFFER_SIZE];
 	uint16_t snifferRingHead=0;
 	uint16_t snifferRingTail=0;
+	uint16_t snifferInflightBytes=0;
 	uint16_t snifferRingCount=0;
 	uint16_t snifferDroppedFrames=0;
 	uint32_t snifferLastFlushTime=0;

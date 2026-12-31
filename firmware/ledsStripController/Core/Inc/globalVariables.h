@@ -195,8 +195,21 @@
 		extern uint8_t dashboard_main_menu_array[20][30];
 		extern uint8_t setup_dashboardPageIndex;
 		extern uint8_t reverseMuteFunctionEnabled;
+		//OIL ALERT // @Shadin: adapted from Gaucho V.3.12.2, threshold selectable from the setup menu
+		#define OIL_PRESS_ALERT_LOW_COUNT		4		//consecutive 0x4B2 messages (one each 500msec) with low pressure needed to start the alert
+		#define OIL_PRESS_ALERT_REPEAT_MS		60000	//once given, the alert is not repeated for this time
+		#define OIL_PRESS_ALERT_ICON_MSGS		5		//number of 0x5AE messages (one per second) with OilPressureSts set to 1
+		#define OIL_PRESS_ALERT_ENGINE_ON_RPM	400		//engine off below this rpm: no check
+		extern uint8_t oilPressAlertThreshold; //0=Off, else 10/15/20 tenths of bar (same unit of oilPressure). Saved on flash, slot 37
+		extern uint8_t _4wdLastDNAmode; //last drive style seen by fourWdOnDNAmode(), 0xFF=none yet
+		extern uint8_t _4wdDisableRequested; //1=D->R seen with the car moving: 4wd is disabled as soon as the car is steady
+		extern uint8_t fullChargeFunctionEnabled; // @Shadin
+		extern uint8_t fullChargeOffsetSetting; // @Shadin: 0=Off, else 5/10/15
+		extern uint8_t batteryStateOfChargeBCM;   // @Shadin
+		extern uint8_t last_424_raw_data[8];      // @Shadin
+		extern volatile uint8_t new_424_flag;     // @Shadin
 	extern uint8_t total_pages_in_setup_dashboard_menu;
-		extern uint8_t dashboard_setup_menu_array[33][30]; //elm327 function 26/08/2026 - was [30]
+		extern uint8_t dashboard_setup_menu_array[35][30]; //elm327 function 26/08/2026 - was [30]
 
 		//extern uint8_t params_setup_dashboardPageIndex;
 		//extern uint8_t shownParamsArray[240];
@@ -258,7 +271,7 @@
 		extern uint8_t function_read_faults_enabled;
 
 		//_4WD_DISABLER_ENABLED
-		extern uint8_t function_4wd_disabler_enabled; //default enabled . stored in flash
+		extern uint8_t function_4wd_disabler_enabled; //0=disabled, 1=enabled (menu only), 2="4WD Disabler R": also automatic, D->R disables and R->D enables. stored in flash
 		extern CAN_TxHeaderTypeDef driveTrainControlModuleResetMsgHeader[4];
 		extern uint8_t driveTrainControlModuleResetMsgData[4][8]; //from last to first we have: diag session, tester present, IO Control - Short Term Adjustment(set front torque to 0), reset ECU
 		extern uint32_t last_sent_drive_train_msg_time;
@@ -572,12 +585,28 @@
 	//gated to C1/C2/BH only: ACT_AS_CANABLE has no menu to trigger the function and does not need the ram
 	#if defined(C1baccable) || defined(C2baccable) || defined(BHbaccable)
 		#define SNIFFER_FRAME_SIZE					16		//bytes per frame
-		#define SNIFFER_FRAME_COUNT					16		//frames kept in ram
-		#define SNIFFER_BUFFER_SIZE					(SNIFFER_FRAME_SIZE*SNIFFER_FRAME_COUNT) //256 bytes, power of two: index wrap done with a mask
+		#define SNIFFER_FRAME_COUNT					64		//frames kept in ram
+		#define SNIFFER_BUFFER_SIZE					(SNIFFER_FRAME_SIZE*SNIFFER_FRAME_COUNT) //1024 bytes, power of two: index wrap done with a mask
 		#define SNIFFER_BUFFER_MASK					(SNIFFER_BUFFER_SIZE-1)
-		#define SNIFFER_USB_CHUNK					64		//usb cdc linear tx buffer size (TX_BUF_SIZE), holds exactly 4 frames
+		#define SNIFFER_USB_PACKET					64		//usb full speed bulk packet size: a partial chunk below this waits SNIFFER_FLUSH_TIMEOUT_MS
+		#define SNIFFER_USB_CHUNK					(SNIFFER_BUFFER_SIZE/2)	//max bytes handed to the usb endpoint in one transfer, straight from the ring (no copy): the device library splits it into packets //sniffer tx/debug 04/10/2026
 		#define SNIFFER_FLUSH_TIMEOUT_MS			20		//flush a partial buffer after this idle time, to keep latency low on a quiet bus
-		#define SNIFFER_START_NIBBLE				0xA0	//high nibble marking the first byte of a frame
+		#define SNIFFER_START_NIBBLE				0xA0	//high nibble marking the first byte of a frame received from the bus
+		#define SNIFFER_TX_NIBBLE					0xB0	//high nibble marking the first byte of a frame sent on the bus by baccable //sniffer tx/debug 27/09/2026
+		#define SNIFFER_DEBUG_NIBBLE				0xC0	//high nibble marking the first byte of a debug frame (baccable internal elaboration) //sniffer tx/debug 27/09/2026
+		extern uint16_t snifferInflightBytes;		//bytes of the ring handed to the usb endpoint and not yet confirmed sent: released by snifferFlush() when TxState clears //sniffer tx/debug 04/10/2026
+		//sniffer tx/debug 27/09/2026 - BEGIN
+		//Declared here rather than in functions_Common.h because they are used from every module (can.c included),
+		//and globalVariables.h is the header all of them already see.
+		void snifferPushTxFrame(CAN_TxHeaderTypeDef *snifferTxHeader, uint8_t *snifferTxData);
+		void snifferPushDebug(uint16_t snifferPointId, uint8_t snifferValuesCount, uint32_t snifferValue1, uint32_t snifferValue2);
+		//Debug trace points: every call site passes its own hardcoded uint16_t id, to be searched in the sources while
+		//reading a sniff. While the sniffer is off each one costs a single test of snifferInUse. Main loop only:
+		//never use them inside an interrupt handler (uart callbacks included), the ring buffer is not interrupt safe.
+		#define SNIFFER_DEBUG(id)					do{ if(snifferInUse) snifferPushDebug((id),0,0,0); }while(0)
+		#define SNIFFER_DEBUG1(id,v1)				do{ if(snifferInUse) snifferPushDebug((id),1,(uint32_t)(v1),0); }while(0)
+		#define SNIFFER_DEBUG2(id,v1,v2)			do{ if(snifferInUse) snifferPushDebug((id),2,(uint32_t)(v1),(uint32_t)(v2)); }while(0)
+		//sniffer tx/debug 27/09/2026 - END. @Shadin: Gaucho frame format kept; his trace points are not integrated.
 		#define SNIFFER_OVERFLOW_MARKER				0xAF	//invalid DLC 15: frame carrying the number of lost frames
 		#define SNIFFER_CAN_FRAMES_PER_LOOP			3		//bxCAN RX FIFO0 depth on stm32F072: never more than this pending
 		//Also doubles as the disconnect timeout once the host has been seen: snifferActivationTime is refreshed on

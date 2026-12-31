@@ -586,7 +586,16 @@ if (baccableDashboardMenuVisible && dashboard_menu_indent_level == 1 && main_das
 
         // --- 2. ADDRESS MATCH ---
         // If the reply address matches the one defined for our active target ID
-        if (rx_msg_header.ExtId == single_uds_params_array[currentId].replyId) {
+        // @Shadin: Netzmark's DID check: also require a positive reply (0x62) to the DID we asked for, so a late
+        // reply to the previous request or a negative reply is never stored as this parameter.
+        // No early return here: the handlers below must still see the frame.
+        const uint8_t *reqBytes = (const uint8_t *)&single_uds_params_array[currentId].reqData; // [len][22][DID_HI][DID_LO]
+        uint8_t sidPos = ((rx_msg_data[0] >> 4) == 0u) ? 1u : 2u; // single frame: byte 1, first frame of a multi-frame reply: byte 2
+        uint8_t replyIsValid = (rx_msg_header.DLC >= 5u) && ((rx_msg_data[0] >> 4) <= 1u) &&
+                               (rx_msg_data[sidPos] == 0x62u) && (rx_msg_data[sidPos + 1u] == reqBytes[2]) &&
+                               (reqBytes[0] < 3u || rx_msg_data[sidPos + 2u] == reqBytes[3]);
+
+        if (replyIsValid && rx_msg_header.ExtId == single_uds_params_array[currentId].replyId) {
 
             // --- 3. DATA EXTRACTION ---
             uint8_t offset = single_uds_params_array[currentId].replyOffset;
@@ -607,6 +616,8 @@ if (baccableDashboardMenuVisible && dashboard_menu_indent_level == 1 && main_das
                 // --- 4. CALCULATION & STORAGE ---
                 // @Shadin: Adapt Gaucho V.3.10.7 signed UDS offset fix to the shared cache path.
                 // Current parameter tables use at most three raw bytes, so int32_t is sufficient.
+                // @Shadin: knock corrections (45..48) are read as signed 16 bit values.
+                if (currentId >= 45u && currentId <= 48u) tmpVal = (uint32_t)(int32_t)(int16_t)tmpVal;
                 int32_t signedVal = (int32_t)tmpVal + single_uds_params_array[currentId].replyValOffset;
                 float finalVal = (float)signedVal * single_uds_params_array[currentId].replyScale;
                 finalVal += single_uds_params_array[currentId].replyScaleOffset;

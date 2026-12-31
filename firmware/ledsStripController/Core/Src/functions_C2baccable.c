@@ -137,7 +137,7 @@ int abs_sender_get(const AbsSender *s,uint8_t request_id,uint8_t index,uint8_t r
 				}
 			}else{ //brake released and the car is able to move again
 
-				if(0){//if we are in P, just disable PDC (now we don't know if we are in P (seems to be not available on C2 bus, so just temporary exclude this part of the code, while testing it (we need to be sure if we need this logic).
+				if(currentGear==1){//if we are in P, just disable PDC. @Shadin: Gaucho V.3.12.2 condition; on C2 currentGear is the shift lever position from 0x5A9 (1=P)
 					if((pdc_is_beeping == 1) && (pdc_auto_disabled == 0)) {
 						if (parkSensorsLedStatus != 1) { //led not continuous -> park sensors currently on
 							requestToTogglePDC = 1;

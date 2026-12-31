@@ -55,7 +55,8 @@
 
 	/* @netzmark: Automatic calculation of single_uds_params_array size, not constant 100 */
 	#define UDS_STOP_ID 200		//uds_params_group_element guard stop
-	#define MAX_UDS_PARAMS 100	// the number to increase if the array will be spread.
+	#define MAX_UDS_PARAMS 103	// the number to increase if the array will be spread.
+	#define UDS_ID_FUEL_CONSUMPTION 101	// @Shadin: Netzmark's ID, shown as l/h or l/100km
 	//extern const uds_param_single_element single_uds_params_array[100]; //Gaucho ori replaced with makro because of use in many places
 	extern const uds_param_single_element single_uds_params_array[MAX_UDS_PARAMS];
 	extern float uds_values_cache[MAX_UDS_PARAMS];

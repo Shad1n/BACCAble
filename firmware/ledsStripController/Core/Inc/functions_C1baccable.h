@@ -27,6 +27,15 @@ void dna_stageg_note_ignition_return(void);
 /* Latch a manual BH selector input; the state change is consumed in tick(). */
 void dna_stageg_note_manual_selection(void);
 void dna_stageg_restore_enqueue_failed(void);
+/* @Shadin: 1 while a DNA Memory restore sent to BH may still be changing the drive style. */
+uint8_t dna_stageg_restore_active(void);
+/* @Shadin: Gaucho V.3.12.2 - low oil pressure alert */
+void oilPressAlertReset(void);
+void oilPressAlertOnPressure(void);   /* called at each 0x4B2 */
+uint8_t oilPressAlertIconNeeded(void);/* called at each 0x5AE */
+/* @Shadin: Gaucho V.3.12.2 - 4WD Disabler R */
+void fourWdSetDisabled(uint8_t disable);
+void fourWdOnDNAmode(uint8_t mode);
 int dna_stageg_init(uint8_t enabled);
 int dna_stageg_tick(uint32_t millis, uint16_t rpm, uint8_t observed_mode, uint8_t *restore_target);
 #endif

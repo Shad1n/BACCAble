@@ -74,7 +74,10 @@ static void baccableSaveFeatures(void) {
 												((uint16_t)snifferFunctionEnabled						!= readFromFlash(31))	|| //SNIFFER //sniffer function 24/08/2026
 												((uint16_t)elm327FunctionEnabled						!= readFromFlash(32))	 || //ELM327 //elm327 function 26/08/2026
 												((uint16_t)dnaMemoryFunctionEnabled != readFromFlash(33)) ||
-                                                ((uint16_t)reverseMuteFunctionEnabled != readFromFlash(34)) ) {
+                                                ((uint16_t)reverseMuteFunctionEnabled != readFromFlash(34)) ||
+                                                ((uint16_t)fullChargeFunctionEnabled != readFromFlash(35)) || /* @Shadin */
+                                                ((uint16_t)fullChargeOffsetSetting != readFromFlash(36)) || /* @Shadin */
+                                                ((uint16_t)oilPressAlertThreshold != readFromFlash(37)) /* @Shadin */ ) {
 													/* @Shadin: Preserve the original Save&Exit user experience.
 													 * Transactional Flash validation stays in config_store_save();
 													 * no hidden LED-only error state or menu lock on failure. */
@@ -710,19 +713,11 @@ if(main_dashboardPageIndex==2 && faultsStateMachine==3 && faultsDTCcount>0){ //r
 									break;
 								case 8: //toggle 4wd
 									if(_4wd_disabled>0){ //toggle 4dw disable
-										_4wd_disabled=0;
-										//update text
-										dashboard_main_menu_array[main_dashboardPageIndex][4]=' '; //enabled
-										dashboard_main_menu_array[main_dashboardPageIndex][5]='E';
-										dashboard_main_menu_array[main_dashboardPageIndex][6]='n';
+										fourWdSetDisabled(0); // @Shadin: updates the text too
 										commandsMenuEnabled=1;//enable menu commands
 									}else{
 										if(carSteadyCounter>=100){ //car is steady since at least one second
-											_4wd_disabled=4;
-											//update text
-											dashboard_main_menu_array[main_dashboardPageIndex][4]='D'; //disabled
-											dashboard_main_menu_array[main_dashboardPageIndex][5]='i';
-											dashboard_main_menu_array[main_dashboardPageIndex][6]='s';
+											fourWdSetDisabled(1); // @Shadin: updates the text too
 											//commandsMenuEnabled=0;//disable menu commands // 4wd constraint relax change 24/08/2026
 										}else{
 											printStopTheCar=2;//print message "stop the car"
@@ -838,8 +833,12 @@ case 1: //{'[',' ',']','S','t','a','r','t','&','S','t','o','p'},
 											function_front_brake_forcer_master=!function_front_brake_forcer_master;
 											break;
 										case 14: //{'[',' ',']','4','W','D',' ','D','i','s','a','b','l','e','r',},
-											function_4wd_disabler_enabled=!function_4wd_disabler_enabled;
-											if(!function_4wd_disabler_enabled) show_4wd_disabled_overlay=0; // 4wd constraint relax change 24/08/2026
+											function_4wd_disabler_enabled++; // @Shadin: Off -> On -> R (automatic D<->R) -> Off
+											if(function_4wd_disabler_enabled>2) function_4wd_disabler_enabled=0;
+											if(!function_4wd_disabler_enabled){
+												show_4wd_disabled_overlay=0; // 4wd constraint relax change 24/08/2026
+												fourWdSetDisabled(0); // @Shadin: function off, 4wd state must not stay "disabled"
+											}
 
 											break;
 										case 15: //{'[',' ',']','C','l','e','a','r',' ','F','a','u','l','t','s',},
@@ -933,7 +932,21 @@ case 1: //{'[',' ',']','S','t','a','r','t','&','S','t','o','p'},
                                             addToUARTSendQueue(tmpArrReverse, 2);
                                             break;
 										case 30: dnaMemoryFunctionEnabled=!dnaMemoryFunctionEnabled; break;
-                                        case 31: //{'O',' ',' ','S','N','I','F','F','E','R'} //sniffer function 24/08/2026
+										case 31: // @Shadin: Full charge: Off -> 5 -> 10 -> 15 -> Off, moved up between DNA memory and Sniffer
+											if(fullChargeOffsetSetting==0) fullChargeOffsetSetting=5;
+											else if(fullChargeOffsetSetting==5) fullChargeOffsetSetting=10;
+											else if(fullChargeOffsetSetting==10) fullChargeOffsetSetting=15;
+											else fullChargeOffsetSetting=0;
+											fullChargeFunctionEnabled=(fullChargeOffsetSetting!=0);
+											break;
+										case 32: // @Shadin: Oil alert: Off -> 1.0 -> 1.5 -> 2.0 bar -> Off
+											if(oilPressAlertThreshold==0) oilPressAlertThreshold=10;
+											else if(oilPressAlertThreshold==10) oilPressAlertThreshold=15;
+											else if(oilPressAlertThreshold==15) oilPressAlertThreshold=20;
+											else oilPressAlertThreshold=0;
+											oilPressAlertReset();
+											break;
+                                        case 33: //{'O',' ',' ','S','N','I','F','F','E','R'} //sniffer function 24/08/2026
 											//just a plain preference toggle now, like every other setting on this menu: the actual usb
 											//bring up (or shutdown) is deferred to SAVE&EXIT, see case 0 below
 											snifferFunctionEnabled=!snifferFunctionEnabled;
@@ -941,7 +954,7 @@ case 1: //{'[',' ',']','S','t','a','r','t','&','S','t','o','p'},
 											//clears the other, rather than leaving a tick that would silently do nothing
 											if(snifferFunctionEnabled) elm327FunctionEnabled=0;
 											break;
-										case 32: //{'O',' ',' ','E','L','M','3','2','7'} //elm327 function 26/08/2026
+										case 34: //{'O',' ',' ','E','L','M','3','2','7'} //elm327 function 26/08/2026
 											elm327FunctionEnabled=!elm327FunctionEnabled;
 											if(elm327FunctionEnabled) snifferFunctionEnabled=0;
 											break;

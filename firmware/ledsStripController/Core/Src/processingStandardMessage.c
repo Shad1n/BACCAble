@@ -440,6 +440,15 @@ void processingStandardMessage(){
 			//battery state of charge is on byte 1 from bit 6 to 0 (Percentage)
 			//battery current (A) is on byte 4 and in byte 5 from bit 7 to bit 4
 			break;
+		case 0x00000424: // @Shadin: BCM State Of Charge (Full Charge)
+			#if defined(C1baccable)
+				if(rx_msg_header.DLC>=2){
+					batteryStateOfChargeBCM=((((uint16_t)rx_msg_data[0]<<8)|rx_msg_data[1])>>5)&0x7F;
+					memcpy(last_424_raw_data, rx_msg_data, 8);
+					new_424_flag=1;
+				}
+			#endif
+			break;
 		case 0x0000041E:
 			#if defined(C1baccable)
 				if(rx_msg_header.DLC>=8){
@@ -540,6 +549,7 @@ void processingStandardMessage(){
 					oilTemperature= ((rx_msg_data[2] & 0b00111111) << 2 | ((rx_msg_data[3] >> 6) & 0b00000011));
 					nativeMaxHoldUpdate(0); //oil pressure
 					nativeMaxHoldUpdate(5); //oil temperature
+					oilPressAlertOnPressure(); // @Shadin: Gaucho V.3.12.2
 				}
 			#endif
 			//engine oil level is in byte 0 from bit 7 to 3.
@@ -746,6 +756,7 @@ void processingStandardMessage(){
 				if(rx_msg_header.DLC>=6){
 					dieselEngineRegenerationMode = (rx_msg_data[5]>>2 ) & 0b00000111 ;//byte 5 bit 4-2
 					nativeMaxHoldUpdate(8); //DPF regeneration mode
+					uint8_t message5AEChanged=0; // @Shadin: Gaucho V.3.12.2 - send the frame once, with all the alerts
 
 					if(function_regeneration_alert_enabled){  //if  function was enabled in setup menu
 						if(regenerationInProgress){ //if regeneration is in progress
@@ -757,7 +768,7 @@ void processingStandardMessage(){
 									//STATUS_ECM_msg_header.DLC=rx_msg_header.DLC;
 									//can_tx(&STATUS_ECM_msg_header, STATUS_ECM_msg_data); //send msg
 									rx_msg_data[4] |= 0x04; //DPF Dirty (bit 2) set to ON
-									can_tx((CAN_TxHeaderTypeDef *)&rx_msg_header, rx_msg_data); //send msg
+									message5AEChanged=1; //sent below
 								#endif
 								onboardLed_blue_on();
 							}
@@ -784,6 +795,13 @@ void processingStandardMessage(){
 						}
 					}
 
+					//OilPressureSts is on byte 3 bit 2 (1=low pressure). If the car already set it there is nothing to send
+					if(oilPressAlertIconNeeded() && (rx_msg_data[3] & 0x04)==0){
+						rx_msg_data[3] |= 0x04;
+						message5AEChanged=1;
+						onboardLed_blue_on();
+					}
+					if(message5AEChanged) can_tx((CAN_TxHeaderTypeDef *)&rx_msg_header, rx_msg_data); //send msg
 				}
 			#endif
 			break;
@@ -853,6 +871,8 @@ void processingStandardMessage(){
 							ACC_engaged=0; //acc not engaged
 							break;
 						case 0x02: //acc engaged
+						case 0x03: // @Shadin: engaged, brake only (Netzmark/Gaucho ACC_status 3)
+						case 0x06: // @Shadin: engaged with ISC intervention (Netzmark ISC fix)
 							ACC_engaged=1;
 							ACC_Disabled=0; //disable additional parameter menu commands
 							break;

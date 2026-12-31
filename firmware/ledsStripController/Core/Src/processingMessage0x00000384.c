@@ -43,9 +43,12 @@ volatile uint8_t stageg_armed_last_target = 0xFFu;
 /* Guard actions are counted only when tick() actually requests them. */
 volatile uint16_t stageg_guard_request_count, stageg_guard_manual_count;
 volatile uint8_t stageg_guard_request_target = 0xFFu;
+/* @Shadin: 0=nothing pending, 1=new ignition cycle, waiting for the engine start,
+ * 2=ignition was OFF for less than STAGEG_IGN_NONRUN_CONFIRM_MS: a new cycle only if the engine stops too. */
 static uint8_t stageg_ign_await_run_confirmation;
+static uint8_t stageg_ign_engine_stopped; /* @Shadin: 0 rpm seen since the ignition left RUN */
 static uint32_t stageg_ign_run_return_ms;
-#define STAGEG_IGN_RUN_CONFIRM_WINDOW_MS 5000u
+#define STAGEG_IGN_SHORT_OFF_STOP_WINDOW_MS 5000u /* @Shadin: after a short OFF the engine must stop within this time */
 #define STAGEG_IGN_NONRUN_CONFIRM_MS 1000u
 #define STAGEG_CAN_TIMEOUT_MS 1500u
 void stageg_ign_diag_note_0fc(void) {
@@ -53,11 +56,15 @@ void stageg_ign_diag_note_0fc(void) {
     if (timeout_mask & 4u) { timeout_mask &= (uint8_t)~4u; stageg_ign_count(&stageg_ign_recovery_count[2]); stageg_ign_snapshot(11u); }
 }
 void stageg_ign_diag_check_timeouts(uint32_t now) {
-    if (stageg_ign_await_run_confirmation) {
-        uint32_t elapsed = (uint32_t)(now - stageg_ign_run_return_ms);
-        if (elapsed > STAGEG_IGN_RUN_CONFIRM_WINDOW_MS) {
-            stageg_ign_await_run_confirmation = 0u;
-        } else if (stageg_ign_seen_384 && stageg_ign_seen_1ef && stageg_ign_seen_0fc &&
+    if (ignition_nonrun_pending && currentRpmSpeed == 0u) stageg_ign_engine_stopped = 1u;
+    if (stageg_ign_await_run_confirmation == 2u) {
+        if (stageg_ign_engine_stopped || currentRpmSpeed == 0u) stageg_ign_await_run_confirmation = 1u;
+        else if ((uint32_t)(now - stageg_ign_run_return_ms) > STAGEG_IGN_SHORT_OFF_STOP_WINDOW_MS)
+            stageg_ign_await_run_confirmation = 0u; /* the engine never stopped: not a new cycle */
+    }
+    /* @Shadin: No time limit here: the driver may start the engine long after switching the ignition on. */
+    if (stageg_ign_await_run_confirmation == 1u) {
+        if (stageg_ign_seen_384 && stageg_ign_seen_1ef && stageg_ign_seen_0fc &&
                    (uint32_t)(now - stageg_ign_last_384_ms) <= STAGEG_CAN_TIMEOUT_MS &&
                    (uint32_t)(now - stageg_ign_last_1ef_ms) <= STAGEG_CAN_TIMEOUT_MS &&
                    (uint32_t)(now - stageg_ign_last_0fc_ms) <= STAGEG_CAN_TIMEOUT_MS &&
@@ -116,6 +123,10 @@ void stageg_ign_diag_check_timeouts(uint32_t now) {
         timeout_mask |= 4u; stageg_ign_count(&stageg_ign_timeout_count[2]); stageg_ign_snapshot(6u);
     }
 }
+/* @Shadin: 1 while the ignition is not in RUN, or a new cycle still waits for the engine start. */
+uint8_t stageg_ign_cycle_pending(void) {
+    return ignition_nonrun_pending || stageg_ign_await_run_confirmation == 1u;
+}
 void stageg_ign_diag_note_guard_request(uint8_t target) {
     stageg_ign_count(&stageg_guard_request_count);
     stageg_guard_request_target=target;
@@ -145,6 +156,7 @@ void stageg_ign_diag_note_rfhub(uint8_t raw) {
             ignition_nonrun_pending = 1u;
             ignition_nonrun_confirmed = 0u;
             ignition_nonrun_since = currentTime;
+            stageg_ign_engine_stopped = 0u;
         }
     } else if (ignition_nonrun_pending) {
         /* Candidate is logged even when too brief to be confirmed. */
@@ -158,6 +170,10 @@ void stageg_ign_diag_note_rfhub(uint8_t raw) {
         } else {
             stageg_ign_count(&stageg_ign_rfhub_short_count);
             stageg_ign_rfhub_last_short_ms = stageg_ign_rfhub_last_duration_ms;
+            if (!stageg_ign_await_run_confirmation) { /* a cycle already waiting (e.g. blip while cranking) is kept */
+                stageg_ign_await_run_confirmation = 2u;
+                stageg_ign_run_return_ms = currentTime;
+            }
         }
         stageg_ign_snapshot(7u);
         ignition_nonrun_pending = 0u;
@@ -197,6 +213,7 @@ void processingMessage0x00000384(){
 		//current DNA mode, also called "Drive Style Status" (RDNA mode) is on byte 1 from bit 6 to bit 2 (0x0=Natural [shifted by 2 bits becomes 0x00], 0x2=dynamic [shifted by 2 bits becomes 0x08], 0x4=AllWeather [shifted by 2 bits becomes 0x10], 0xC=race [shifted by 2 bits becomes 0x30]
 		currentDNAmode=rx_msg_data[1] & 0x7C;
 		dna_stageg_note_384(currentTime);
+		fourWdOnDNAmode(currentDNAmode); /* @Shadin: 4WD Disabler R, real selector value */
 		if(QV_exhaust_flap_function_enabled) exhaustValvesOnDNAmode(currentDNAmode); //7C is the mask from bit 6 to 2 (we avoid bit shift to save cpu loops)
 		if (ESCandTCinversion){
 
