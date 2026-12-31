@@ -483,7 +483,6 @@
 		extern CAN_TxHeaderTypeDef absFaultsTxHeader;	//ExtId 0x18DA28F1 (ABS)
 		extern uint8_t  absFaultsTxData[8];
 		#define ABS_FAULTS_STATUS_MASK 0x09	//same DTC status bits as FAULTS_STATUS_MASK on C1: 0x01 testFailed | 0x08 confirmedDTC
-		extern uint8_t  snifferAbsFaultsLastState;	//last absFaultsState traced (0x2300)
 #endif
 
 	#if defined(BHbaccable)
