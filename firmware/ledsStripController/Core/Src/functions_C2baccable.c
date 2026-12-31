@@ -86,10 +86,6 @@ int abs_sender_get(const AbsSender *s,uint8_t request_id,uint8_t index,uint8_t r
 				absFaultsState = 4; //no answer from the ABS
 			}
 		}
-		if(absFaultsState!=snifferAbsFaultsLastState){
-
-			snifferAbsFaultsLastState=absFaultsState;
-		}
 		if(absFaultsState == 3 && absC2Sender.status == 'B') {
 			abs_sender_ready(&absC2Sender, absFaultsDTCtotal,
 			                    absFaultsDTCcount, (const uint8_t (*)[3])absFaultsDTCbytes);

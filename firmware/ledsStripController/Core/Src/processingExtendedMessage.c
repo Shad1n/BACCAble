@@ -7,8 +7,6 @@
 
 #include "processingExtendedMessage.h"
 #if defined(C1baccable)
-#include "processingExtendedMessage.h"
-#include "functions_C1baccable.h"
 
 /* @Shadin: ECM/BCM DTC decoder and results; original implementation preserved. */
 /* @Shadin: Moved from dtc_stream_decoder.c into the existing Gaucho extended-CAN handler. */
@@ -231,6 +229,9 @@ static uint8_t dtcLogOverlayState;
 static uint32_t dtcLogOverlayTime;
 
 void dtcLogManualReadBegin(void) { dtcLogReadStarted=1u; }
+/* @Shadin: The user left the page while BCM/ECM were still being read. That read never
+ * completes, so drop it: otherwise it would block Clear DTC logs. An ABS read still completes. */
+void dtcLogManualReadLeave(void) { if(faultsStateMachine<3) dtcLogReadStarted=0u; }
 static DtcLogEvent *dtcLogAddEvent(uint8_t kind) {
     if(dtcLogCount>=DTC_LOG_EVENT_DEPTH)return NULL;
     DtcLogEvent *event=&dtcLogEvents[dtcLogTail];
@@ -371,6 +372,7 @@ void dtcLogService(void) {
 /* Unsupported configurations have no manual C1 diagnostic journal producer. */
 #if defined(C1baccable)
 void dtcLogManualReadBegin(void) { }
+void dtcLogManualReadLeave(void) { }
 void dtcLogManualClearBegin(void) { }
 const char *dtcLogClearOverlay(void) { return NULL; }
 void dtcLogRequestClear(void) { }
@@ -616,8 +618,8 @@ if (baccableDashboardMenuVisible && dashboard_menu_indent_level == 1 && main_das
                 // --- 4. CALCULATION & STORAGE ---
                 // @Shadin: Adapt Gaucho V.3.10.7 signed UDS offset fix to the shared cache path.
                 // Current parameter tables use at most three raw bytes, so int32_t is sufficient.
-                // @Shadin: knock corrections (45..48) are read as signed 16 bit values.
-                if (currentId >= 45u && currentId <= 48u) tmpVal = (uint32_t)(int32_t)(int16_t)tmpVal;
+                // @Shadin: knock corrections are read as signed 16 bit values.
+                if (currentId >= UDS_ID_KNOCK_FIRST && currentId <= UDS_ID_KNOCK_LAST) tmpVal = (uint32_t)(int32_t)(int16_t)tmpVal;
                 int32_t signedVal = (int32_t)tmpVal + single_uds_params_array[currentId].replyValOffset;
                 float finalVal = (float)signedVal * single_uds_params_array[currentId].replyScale;
                 finalVal += single_uds_params_array[currentId].replyScaleOffset;

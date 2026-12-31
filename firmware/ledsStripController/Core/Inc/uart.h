@@ -104,6 +104,7 @@
 	int uart_try_enqueue_abs(const uint8_t *data, size_t length);
 	void addToUARTSendQueue(const uint8_t *data, size_t length);
 uint8_t tryAddToUARTSendQueue(const uint8_t *data, size_t length);
+uint8_t uartSendQueueFreeSlots(void);
 	void addToUARTSendQueueDuringInterrupt(const uint8_t *data, size_t length);
 
 	//elm327 function 26/08/2026 - the diagnostic bridge bypasses the queue: see uart.c for why

@@ -542,7 +542,6 @@ const char *FW_VERSION=_FW_VERSION;
 	uint32_t absFaultsTimer = 0;
 	CAN_TxHeaderTypeDef absFaultsTxHeader = {.IDE=CAN_ID_EXT, .RTR=CAN_RTR_DATA, .ExtId=0x18DA28F1, .DLC=3};
 	uint8_t  absFaultsTxData[8];
-	uint8_t  snifferAbsFaultsLastState = 0xFF;
 #endif
 
 #if defined(BHbaccable)

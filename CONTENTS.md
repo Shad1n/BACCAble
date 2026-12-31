@@ -1,6 +1,6 @@
 # BACCAble – Contents and Development History
 
-**Current development version:** v3.12.2.2
+**Current development version:** v3.12.2.3
 **Current verified release:** v3.10.7.0 VEHICLE VERIFIED (2026-12-22; tested scope)
 **Previous verified reference:** v3.9.5.0 VERIFIED (Menu Restructure)
 **Upstream:** [Gaucho BACCAble](https://github.com/gaucho1978/BACCAble) and [Netzmark BACCAble](https://github.com/netzmark/BACCAble)  
@@ -195,6 +195,16 @@ Front Park Mute has been simplified by restoring the current upstream-style impl
 - **Parameter page order** (`@Shadin`): the large display list is regrouped and the small display list follows the same order, for petrol and diesel. Page visibility is stored by position, so check it in Parameters setup after updating.
 - **DNA Memory after a quick restart** (`@Shadin`): without a power loss, the last mode is now restored however long the engine start follows ignition ON, after a very short ignition OFF, and after a short engine run. The car's default mode no longer overwrites the saved one before a new ignition cycle is recognized. Smart Disable Start/Stop uses the same recognition and benefits too.
 - Not integrated: Quick Actions / Service submenus, engine cooling control (private module, source not published), gasoline build default (engine type is selected in Features setup and saved) and battery/IBS test pages.
+
+### v3.12.2.3 – Bug fixes and cleanup
+
+- **Exhaust valve double click** (Gaucho): the shift lever release button now uses the same function as the menu, so valves opened from the menu or by the DR mode can be closed with it.
+- **Sniffer on C1** (`@Shadin`): frames handled by the early CAN read are now logged too.
+- **Clear DTC logs** (`@Shadin`): leaving Read faults before BCM/ECM finish (also by the launch assist jump) no longer blocks clearing the log.
+- **Best times** (`@Shadin`): only a completed 0-100 or 100-200 km/h run can be saved as a best time.
+- **Setup menus** (`@Shadin`): no leftover characters after Save&Exit in Parameters setup and after short Pedal Power values.
+- **Front Park Mute** (Gaucho, adapted by `@Shadin`): the brake state is sent to C2 again when the function is switched and after a wake-up, and is retried if the UART queue is busy.
+- `LAUNCH_ASSIST_THRESHOLD` in `user_config.h` is now used as the default value; outdated comments, repeated includes and unused items were cleaned up.
 
 ## Files in this archive
 
