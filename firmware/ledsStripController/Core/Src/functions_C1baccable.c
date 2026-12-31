@@ -7,9 +7,13 @@
  */
 #include "stageg_ign_diag.h"
 #include "processingExtendedMessage.h" /* Optional ECU status page API */
-#include "functions_C1baccable.h" 	//<> changed by @netzmark
+#include "functions_C1baccable.h"
+#include "functions_C1baccable.h"
+#include "uart.h"
 #include "uart.h"
 #include <string.h>
+#include "functions_C1baccable.h"
+#include "functions_C1baccable.h" 	//<> changed by @netzmark
 #include "functions_Common.h" 		// added by @netzmark
  
 	extern uint32_t _end;      // Fine della sezione .bss (fornito dal linker)
@@ -27,6 +31,7 @@
  * Original implementation and comments retained below.
  */
 #include "dna_journal.h"
+#include <string.h>
 /* Record layout, little endian, 16 bytes:
  * magic(2), sequence(4), mode(2), complement(2), checksum(2), reserved(2), commit(2).
  * Commit is programmed LAST; erased flash is 0xFF.
@@ -362,7 +367,7 @@ static void parameterMemoryService(void) {
  */
 /* @Shadin: Stage G transactional C1 settings storage. Two 2-KiB pages, legacy read-only fallback.
  * Never erase the old settings page (0x0801F800). Both copies remain independently valid.
- * Commit halfword is written last. CRC covers all parameter halfwords (see CFG_TOTAL).
+ * Commit halfword is written last. CRC covers all 34 parameter halfwords.
  */
 #include "stm32f0xx_hal.h"
 #include <stddef.h>
@@ -415,8 +420,8 @@ static uint32_t shadin_cfg_active_page(uint32_t *sequence) {
     return base;
 }
 /* Cache the validated active page for read-only menu access. Previously every
- * readFromFlash() revalidated BOTH copies with CRC16; the menu's
- * per-field change check could therefore perform dozens of full CRC scans per click.
+ * readFromFlash() revalidated BOTH 34-word copies with CRC16; the menu's
+ * 33-field change check could therefore perform 66 full CRC scans per click.
  * Invalidate after a save so subsequent reads see the newly committed copy.
  */
 static uint8_t read_cache_valid;
@@ -547,7 +552,7 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
 		 * as other ON/OFF features. Keep parameter IDs in numeric order. */
 		reverseMuteFunctionEnabled=(uint8_t)readFromFlash(34);
 		fullChargeOffsetSetting=(uint8_t)readFromFlash(36); // @Shadin
-		/* @Shadin: fullChargeOffsetSetting (0=Off,5,10,15) is now the single
+		/* @Shadin: fullChargeOffsetSetting (0=Off,10,15,20,25) is now the single
 		 * source of truth; derive the legacy on/off flag from it rather than also
 		 * trusting flash slot 35, so an old record saved before this setting
 		 * existed (slot 36 reads erased -> Off) can't leave the two inconsistent
@@ -985,7 +990,6 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
 				//notify to C2 the park sensors mute function status
 				uint8_t tmpArr6[2]={C2BusID,C2cmdFunctParkSensorsMuteDisabled};
 				if(parkSensorsMuteFunctionEnabled) tmpArr6[1]=C2cmdFunctParkSensorsMuteEnabled;
-				parkMuteBrakeSent=0xFF; //C2 may have just woken up: the next 0x107 sends it the brake state again //park mute brake from C1 10/10/2026
 				addToUARTSendQueue(tmpArr6, 2);
  
 				// Sync BH reverse audio mute after startup, including the persisted OFF state.
@@ -1742,7 +1746,7 @@ if (baccableDashboardMenuVisible &&
                                 dashboard_main_menu_array[2][11]=hx[b2>>4];
                                 dashboard_main_menu_array[2][12]=hx[b2&15];
                                 // Keep the original 18-character DTC layout on both display sizes.
-                                // Up to 60 codes are kept (20 per ECU): right-align N/M in columns 13..17.
+                                // FAULTS_DTC_MAX is 20: right-align N/M in columns 13..17.
                                 uint8_t n=(uint8_t)(faultsDTCsubmenuIndex+1);
                                 uint16_t totalDtc = stageC2DtcTotal();
                                 uint8_t m = (totalDtc > 99u) ? 99u : (uint8_t)totalDtc;
@@ -2184,9 +2188,10 @@ if (baccableDashboardMenuVisible &&
 				break;
 			case 21: // 'P','e','d','a','l',' ','P','o','w','e','r',':',' ','0',' ',' ',' ',' '
 				floatToStr(tmpfloatString,(float)pedal_map_power,0,4);
-				/* @Shadin: pad short values with spaces, never copy bytes after the terminator. */
-				for(uint8_t i=0, len=strlen(tmpfloatString); i<4; i++)
-					dashboard_setup_menu_array[setup_dashboardPageIndex][12+i]=(i<len) ? tmpfloatString[i] : ' ';
+				dashboard_setup_menu_array[setup_dashboardPageIndex][12]=tmpfloatString[0];
+				dashboard_setup_menu_array[setup_dashboardPageIndex][13]=tmpfloatString[1];
+				dashboard_setup_menu_array[setup_dashboardPageIndex][14]=tmpfloatString[2];
+				dashboard_setup_menu_array[setup_dashboardPageIndex][15]=tmpfloatString[3];
 				break;
 			case 22:
 				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[function_park_mirror];
@@ -2298,7 +2303,15 @@ if (baccableDashboardMenuVisible &&
 				uartTxMsg[7]='x';
 				uartTxMsg[8]='i';
 				uartTxMsg[9]='t';
-				memset(&uartTxMsg[10], 0, UART_BUFFER_SIZE-10); // @Shadin: clear the whole tail, also on LARGE_DISPLAY
+				uartTxMsg[10]=0;
+				uartTxMsg[11]=0;
+				uartTxMsg[12]=0;
+				uartTxMsg[13]=0;
+				uartTxMsg[14]=0;
+				uartTxMsg[15]=0;
+				uartTxMsg[16]=0;
+				uartTxMsg[17]=0;
+				uartTxMsg[18]=0;
 
 				break;
 			default: //hidden or shown params
@@ -2943,15 +2956,14 @@ if (baccableDashboardMenuVisible &&
 		uint8_t weShallWriteFlash=0;
 		/* @Shadin: Only two statistics are defined/read; leave unused Flash slots erased. */
 		uint16_t params[2];
-		/* @Shadin: Only a completed run may become a best time, never one in progress or missed. */
-		if(!statistics_0_100_started && chronometerElapsedTime_0_100_km_h<=20.0f && chronometerElapsedTime_0_100_km_h<readStatisticsFromFlash(1)){
+		if(chronometerElapsedTime_0_100_km_h<readStatisticsFromFlash(1)){
 			params[0]=(uint16_t)(chronometerElapsedTime_0_100_km_h *1000);
 			weShallWriteFlash=1;
 		}else{
 			params[0]=(uint16_t)(readStatisticsFromFlash(1) * 1000);
 		}
  
-		if(!statistics_100_200_started && chronometerElapsedTime_100_200_km_h<=40.0f && chronometerElapsedTime_100_200_km_h<readStatisticsFromFlash(2)){
+		if(chronometerElapsedTime_100_200_km_h<readStatisticsFromFlash(2)){
 			params[1]=(uint16_t)(chronometerElapsedTime_100_200_km_h *1000);
 			weShallWriteFlash=1;
 		}else{
@@ -2996,8 +3008,8 @@ if (baccableDashboardMenuVisible &&
  
 	uint8_t saveShownParamsOnflash(){
 		/* @Shadin: Keep the original halfword-per-4-bytes Flash layout.
-		 * Only active UDS menu bits are written (at most 60 pages:
-		 * 4 halfwords).
+		 * Only active UDS menu bits are written (57/58 for 18-char, 59/57 for
+		 * 30-char display: 4 halfwords).
 		 * Zero-initialize the packed words; the unwritten tail remains erased. */
 		uint16_t params[(sizeof(shownParamsArray) + 15u) / 16u] = {0};
 		size_t bitsToSave = total_pages_in_params_setup_dashboard_menu;
@@ -3251,10 +3263,10 @@ if (baccableDashboardMenuVisible &&
 						#endif
 					}
 					break;
-			case 18: //LAUNCH_ASSIST_THRESHOLD
+			case 18: //LAUNCH_THRESHOLD
 				if(tmpParam==0xFFFF){
-					#if defined(LAUNCH_ASSIST_THRESHOLD)
-						return LAUNCH_ASSIST_THRESHOLD;
+					#if defined(LAUNCH_THRESHOLD)
+						return LAUNCH_THRESHOLD;
 					#else
 						return 100; // another default value
 					#endif
@@ -3665,7 +3677,13 @@ const AbsTransport *abs_c1_service_state(void) { return 0; }
  * Gaucho C1 function source. State machine and timing unchanged.
  */
 /* @Shadin: Stage G v3.9.0 C1 adapter. dna_stageg_tick() is the sole restore action path. */
+#include "compile_time_defines.h"
 #if defined(C1baccable)
+#include "functions_C1baccable.h"
+#include "dna_journal.h"
+#include "functions_C1baccable.h"
+#include "stageg_ign_diag.h"
+#include <stdint.h>
 
 /* @Shadin: DNA guard implementation moved here from dna_guard.c.
  * Original state transitions and timing are preserved verbatim. */
@@ -3804,7 +3822,11 @@ int dna_stageg_tick(uint32_t millis, uint16_t rpm, uint8_t observed_mode, uint8_
 #endif
 
 /* @Shadin: STM32 DNA Journal Flash adapter relocated from dna_journal_stm32.c; implementation unchanged. */
+#include "dna_journal.h"
+#include "compile_time_defines.h"
 #if defined(C1baccable)
+#include "stm32f0xx_hal.h"
+#include <string.h>
 
 /* These pages are reserved candidates; validate against every flash consumer
  * and linker memory map before enabling firmware writes. */

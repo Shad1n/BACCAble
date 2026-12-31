@@ -4,6 +4,7 @@
 /* @Shadin: Shared C1/C2 ABS UART protocol moved from abs_proto.c.
  * Original encoder/decoder implementation preserved unchanged.
  */
+#include "uart.h" /* @Shadin: ABS protocol declarations now in uart.h. */
 #include <string.h>
 static int count_ok(unsigned total,unsigned kept){return kept==((total>ABS_PROTO_MAX)?ABS_PROTO_MAX:total);}
 static char h(unsigned x){return "0123456789ABCDEF"[x&15u];}
@@ -27,6 +28,8 @@ int abs_decode(const uint8_t in[ABS_PROTO_FRAME],uint8_t route,AbsReply *r){
 }
 
 #if defined(C1baccable)
+#include "uart.h"
+#include "functions_C1baccable.h"
 #include "functions_C1baccable.h"
 #endif
 
@@ -1022,11 +1025,6 @@ uint8_t tryAddToUARTSendQueue(const uint8_t *data, size_t length) {
     }
     __set_PRIMASK(primask);
     return ok;
-}
-
-/* @Shadin: Free places in the queue toward the other chips. */
-uint8_t uartSendQueueFreeSlots(void) {
-    return (uint8_t)(QUEUE_SIZE - tx_queue->count);
 }
 
 void addToUARTSendQueue(const uint8_t *data, size_t length) {

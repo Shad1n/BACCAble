@@ -79,10 +79,6 @@ void processingStandardMessage(){
 						uint8_t tmpArr3[2]={C2BusID,C2cmdNormalFrontBrake};
 						addToUARTSendQueue(tmpArr3, 2);
 						launch_assist_enabled=0; //ensure we do not return here
-						if(dashboard_menu_indent_level==1 && main_dashboardPageIndex==MENU_READ_FAULTS){ // @Shadin: leaving Read faults here too
-							dtcLogManualReadLeave();
-							faultsStateMachine=0xFF;
-						}
 						//jump to statistics
 						dashboard_menu_indent_level=1;
 						main_dashboardPageIndex=1; 	// params submenu
@@ -170,11 +166,10 @@ void processingStandardMessage(){
 				nativeMaxHoldUpdate(18); //brake pedal % //brake in show params 10/10/2026
 				if(parkSensorsMuteFunctionEnabled){
 					uint8_t brakePressed=(brakeTravelStatus>14.5f) ? 1 : 0;
-					/* @Shadin: leave room for other messages (the startup block nearly fills the queue) and
-					 * mark the state as sent only if it was really queued; otherwise the next 0x107 retries. */
-					if(brakePressed!=parkMuteBrakeSent && uartSendQueueFreeSlots()>=4){
+					if(brakePressed!=parkMuteBrakeSent){
 						uint8_t tmpArrBrake[2]={C2BusID, brakePressed ? C2cmdParkMuteBrakePressed : C2cmdParkMuteBrakeReleased};
-						if(tryAddToUARTSendQueue(tmpArrBrake, 2)) parkMuteBrakeSent=brakePressed;
+						addToUARTSendQueue(tmpArrBrake, 2);
+						parkMuteBrakeSent=brakePressed;
 					}
 				}
 			#endif
@@ -211,7 +206,18 @@ void processingStandardMessage(){
 							onboardLed_blue_on();
 							//execute action :-)
 							if(QV_exhaust_flap_function_enabled){
-								exhaustValvesToggle(); //QV and chinese valves, remembered while the engine is off //exhaust valves memory 11/10/2026
+								if(ForceQVexhaustValveOpened==0){ //if valves are closed
+									ForceQVexhaustValveOpened=1; //start override sequence
+								}else{
+									ForceQVexhaustValveOpened=4; //return control to ecu
+								}
+
+								//equivalent activity for chinese valves
+								if (chineseValveIsOpened==0){ //if valves are closed,
+								ChineseExhaustValveRequest='O'; //open request
+								}else{
+								ChineseExhaustValveRequest='C'; //close request
+								}
 							}
 						}
 					}

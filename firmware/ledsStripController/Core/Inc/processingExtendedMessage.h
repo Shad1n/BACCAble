@@ -22,7 +22,6 @@ uint16_t stageC1dDtcTotal(void);
 void stageC2AbsUpdate(void);
 /* @Shadin: Snapshot of completed manual diagnostic requests, sent to BH. */
 void dtcLogManualReadBegin(void);
-void dtcLogManualReadLeave(void);
 void dtcLogManualClearBegin(void);
 void dtcLogRequestClear(void);
 void dtcLogOnAckIsr(const uint8_t *frame);

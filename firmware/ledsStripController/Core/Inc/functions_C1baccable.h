@@ -139,6 +139,7 @@ uint8_t abs_c1_service_tx_is_current(uint8_t command, uint8_t id_hi, uint8_t id_
 
 /* @Shadin: Interface moved from config_store.h; original declarations and comments preserved. */
 #include <stdint.h>
+#define CONFIG_STORE_COUNT 34u
 uint8_t config_store_save(const uint16_t *values, uint8_t count);
 uint16_t config_store_read(uint8_t index);
 

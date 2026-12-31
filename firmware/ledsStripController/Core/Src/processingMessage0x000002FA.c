@@ -924,7 +924,6 @@ case 1: //{'[',' ',']','S','t','a','r','t','&','S','t','o','p'},
 											parkSensorsMuteFunctionEnabled=!parkSensorsMuteFunctionEnabled;
 											uint8_t tmpArrPkMute[2]={C2BusID,C2cmdFunctParkSensorsMuteDisabled};
 											if(parkSensorsMuteFunctionEnabled) tmpArrPkMute[1]=C2cmdFunctParkSensorsMuteEnabled;
-											parkMuteBrakeSent=0xFF; //the next 0x107 sends C2 the current brake state //park mute brake from C1 10/10/2026
 											addToUARTSendQueue(tmpArrPkMute, 2);
 											break;
 										case 29: // Reverse mute: BH CAN function, separate from Front Park Mute.
@@ -949,7 +948,7 @@ case 1: //{'[',' ',']','S','t','a','r','t','&','S','t','o','p'},
 											break;
                                         case 33: //{'O',' ',' ','S','N','I','F','F','E','R'} //sniffer function 24/08/2026
 											//just a plain preference toggle now, like every other setting on this menu: the actual usb
-											//bring up (or shutdown) is deferred to SAVE&EXIT, see baccableSaveFeatures()
+											//bring up (or shutdown) is deferred to SAVE&EXIT, see case 0 below
 											snifferFunctionEnabled=!snifferFunctionEnabled;
 											//elm327 function 26/08/2026 - the two share the single usb cdc port: enabling one visibly
 											//clears the other, rather than leaving a tick that would silently do nothing
@@ -967,7 +966,6 @@ case 1: //{'[',' ',']','S','t','a','r','t','&','S','t','o','p'},
                                     else sendSetupDashboardPageToSlaveBaccable();
                                     break;
                                 case 2: //read faults - ritorna al menu principale //readFaults 12/08/2026
-									dtcLogManualReadLeave(); // @Shadin: before the state is reset
 									faultsStateMachine = 0xFF; // interrompe eventuale sequenza UDS in corso
 									dashboard_menu_indent_level = 0;
 /* STAGE_C1C_OPTIONAL_ECU_STATUS_UI BEGIN */

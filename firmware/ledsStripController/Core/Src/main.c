@@ -184,7 +184,6 @@ int main(void){
 		#if defined(C1baccable)
 		if(!elmlink_is_enabled() && is_can_msg_pending(CAN_RX_FIFO0)){
 			if(can_rx(&rx_msg_header, rx_msg_data) == HAL_OK){
-				if(snifferInUse) snifferPushFrame(&rx_msg_header, rx_msg_data); // @Shadin: this frame never reaches the late handler, log it here
 				lastReceivedCanMsgTime=currentTime;
 				if(rx_msg_header.RTR == CAN_RTR_DATA){
 					switch(rx_msg_header.IDE){
