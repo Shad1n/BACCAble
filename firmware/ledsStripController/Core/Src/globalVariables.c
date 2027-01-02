@@ -254,7 +254,7 @@ const char *FW_VERSION=_FW_VERSION;
 			{'O',' ',' ','F','r','o','n','t',' ','P','a','r','k',' ','M','u','t','e',' ',' ',' ',' ',' ',' ',' ',' ',},
             {'O',' ',' ','R','e','v','e','r','s','e',' ','m','u','t','e',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',},
 			{'O',' ',' ','D','N','A',' ','m','e','m','o','r','y',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',},
-			{'F','u','l','l',' ','c','h','a','r','g','e',':',' ','O','f','f',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',}, // @Shadin: moved up between DNA memory and Sniffer; state text (Off/5/10/15) written at indices 13-15
+			{'F','u','l','l',' ','c','h','a','r','g','e',':',' ','O','f','f',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',}, // @Shadin: moved up between DNA memory and Sniffer; state text (Off/Low/High) written at indices 13-16
 			{'O','i','l',' ','a','l','e','r','t',':',' ','O','f','f',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',}, // @Shadin: Off/1.0bar/1.5bar/2.0bar written at indices 11-16
 			/* @Shadin: Sniffer and ELM327 always stay the last two entries; add new ones above this line. */
 			{'O',' ',' ','S','n','i','f','f','e','r',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',},
@@ -278,7 +278,7 @@ const char *FW_VERSION=_FW_VERSION;
 	uint8_t _4wdLastDNAmode=0xFF; // @Shadin
 	uint8_t _4wdDisableRequested=0; // @Shadin
 	uint8_t fullChargeFunctionEnabled=0;
-	uint8_t fullChargeOffsetSetting=0; // @Shadin: 0=Off, else 5/10/15
+	uint8_t fullChargeOffsetSetting=0; // @Shadin: 0=Off, 2=High, else Low
 	uint8_t batteryStateOfChargeBCM=0; // @Shadin: real SoC from BCM frame 0x424
 	uint8_t last_424_raw_data[8]={0};  // @Shadin
 	volatile uint8_t new_424_flag=0;   // @Shadin

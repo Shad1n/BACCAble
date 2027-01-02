@@ -504,6 +504,7 @@ void storage_init(void){
 typedef struct {
     uint8_t id, action, count[3], status[3], n, got;
     uint8_t codes[DTC_LOG_MAX_CODES][4];
+    uint8_t time[5]; /* @Shadin: BCD hour, minute, day, month, year; month 0 = no clock */
     uint8_t valid, ready;
 } DtcLogPending;
 static DtcLogPending dtcLogRx;
@@ -647,6 +648,13 @@ static uint8_t dtcLogPersist(void) {
                        dtcLogRx.action=='R'?"Read faults":"Clear faults");
         rc=dtcLogText(&f,line);
     }
+    if(rc==FR_OK) {
+        /* @Shadin: Own line, because dtcLogLoadSequence accepts only the exact header text. */
+        const uint8_t *t=dtcLogRx.time;
+        if(t[3]!=0u)(void)snprintf(line,sizeof(line),"  20%02X-%02X-%02X %02X:%02X\n",t[4],t[3],t[2],t[0],t[1]);
+        else (void)snprintf(line,sizeof(line),"  no clock\n");
+        rc=dtcLogText(&f,line);
+    }
     if(rc==FR_OK && dtcLogRx.action=='C')
         rc=dtcLogText(&f,"  BCM/ECM/ABS: Request initiated\n");
     static const char *ecuName[3]={"BCM","ECM","ABS"};
@@ -753,8 +761,10 @@ void dtcLogStorageService(void) {
             ++dtcLogRx.got;
             dtcLogAck(id,index,0u);
         } else if(index<=dtcLogRx.got) dtcLogAck(id,index,0u);
-        else if(index==dtcLogRx.n+1u && dtcLogRx.got==dtcLogRx.n && b[4]==0xEEu)
+        else if(index==dtcLogRx.n+1u && dtcLogRx.got==dtcLogRx.n && b[4]==0xEEu) {
+            memcpy(dtcLogRx.time,&b[6],sizeof(dtcLogRx.time)); /* @Shadin */
             dtcLogRx.ready=1u; /* ACK only after durable append */
+        }
     } else if(dtcLogHaveLast && id==dtcLogLastId && index==dtcLogLastEnd) {
         dtcLogAck(id,index,0u); /* duplicated terminal frame, never append twice */
     }

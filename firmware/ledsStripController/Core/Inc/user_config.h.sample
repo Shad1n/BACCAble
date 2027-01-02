@@ -59,19 +59,18 @@
 	// #define SNIFFER											// if uncommented it will enable "sniffer" functionality. It can enabled/disabled inside baccable SETUP menu
 	// #define ELM327											// if uncommented it will enable "elm327" functionality. It can enabled/disabled inside baccable SETUP menu
 
-
 	// The following defines are used, if uncommented, by C2baccable board:
 
-	// #define DISABLE_ESC_TC_CUSTOMIZATOR 		// if uncommented it will disable "ESC/TC" functionality.
-	// #define DISABLE_DYNO_MODE 				// if uncommented it will disable "DYNO" functionality.
-	// #define DISABLE_FRONT_BRAKE_FORCER 		// if uncommented it will disable "front brake forcer" functionality.
-	// #define DISABLE_CLEAR_FAULTS_C2 			// if uncommented it will disable "clear faults" functionality.
+	// #define DISABLE_ESC_TC_CUSTOMIZATOR 						// if uncommented it will disable "ESC/TC" functionality.
+	// #define DISABLE_DYNO_MODE 								// if uncommented it will disable "DYNO" functionality.
+	// #define DISABLE_FRONT_BRAKE_FORCER 						// if uncommented it will disable "front brake forcer" functionality.
+	// #define DISABLE_CLEAR_FAULTS_C2 							// if uncommented it will disable "clear faults" functionality.
 
 	// The following defines are used, if uncommented, by BHbaccable board:
 
-	// #define REVERSE_MUTE_ENABLED             // @Shadin: default ON when defined, OFF when commented; C1/BH default.
-	// #define DISABLE_CLEAR_FAULTS_BH 			// if uncommented it will disable "clear faults" functionality.
-	// #define DISPLAY_INFO_CODE 0x09			// if uncommented it will display preferred icon on dashboard (0x05=Aux, 0x06=left USB, 0x07=Right USB, 0x08=Center USB, 0x09=Bluetooth) but it may cause temporary screen freeze and string overlapping if other devices in the car tries to print the same string on dashboard.
+	// #define REVERSE_MUTE_ENABLED             				// if uncommented it will enable "Reverse mute"; C1/BH default.
+	// #define DISABLE_CLEAR_FAULTS_BH 							// if uncommented it will disable "clear faults" functionality.
+	// #define DISPLAY_INFO_CODE 0x09							// if uncommented it will display preferred icon on dashboard (0x05=Aux, 0x06=left USB, 0x07=Right USB, 0x08=Center USB, 0x09=Bluetooth) but it may cause temporary screen freeze and string overlapping if other devices in the car tries to print the same string on dashboard.
 	// Note: The define DISABLE_ODOMETER_BLINK in C1 section above, applies to BH too (in case you use a single canable board on BH to disable odometer blink on dashboard)
 	
 #endif /* INC_USER_CONFIG_H_SAMPLE_ */

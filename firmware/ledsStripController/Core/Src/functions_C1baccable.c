@@ -378,7 +378,8 @@ static void parameterMemoryService(void) {
 #define CFG_CRC_OFFSET 8u
 #define CFG_FMT_OFFSET 2u
 #define CFG_COUNT_OFFSET 10u
-#define CFG_TOTAL 37u
+#define CFG_TOTAL 38u
+#define CFG_TOTAL_V4 37u /* @Shadin: records written before the exhaust valve position stay valid */
 #define CFG_TOTAL_V3 36u /* @Shadin: records written before the oil alert stay valid */
 #define CFG_TOTAL_V1 34u /* @Shadin: records written before Full Charge stay valid */
 #define CFG_TOTAL_V2 35u /* @Shadin: records written after Full Charge but before its offset setting stay valid */
@@ -399,7 +400,7 @@ static int shadin_cfg_read_page(uint32_t base, uint16_t *out, uint32_t *seq) {
     if(HW(base)!=CFG_MAGIC || HW(base+CFG_FMT_OFFSET)!=CFG_FORMAT ||
        HW(base+CFG_COMMIT_OFFSET)!=CFG_COMMIT) return 0;
     const unsigned count=HW(base+CFG_COUNT_OFFSET); /* @Shadin: accept old and new record size */
-    if(count!=CFG_TOTAL && count!=CFG_TOTAL_V1 && count!=CFG_TOTAL_V2 && count!=CFG_TOTAL_V3) return 0;
+    if(count!=CFG_TOTAL && count!=CFG_TOTAL_V1 && count!=CFG_TOTAL_V2 && count!=CFG_TOTAL_V3 && count!=CFG_TOTAL_V4) return 0;
     uint16_t values[CFG_TOTAL];
     for(unsigned i=0;i<CFG_TOTAL;i++) values[i]=(i<count)?HW(base+CFG_VALUE_OFFSET(i)):0xFFFFu; /* @Shadin */
     if(shadin_cfg_crc16(values,count)!=HW(base+CFG_CRC_OFFSET)) return 0;
@@ -549,6 +550,7 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
 		fullChargeOffsetSetting=(uint8_t)readFromFlash(36); // @Shadin
 		fullChargeFunctionEnabled=(fullChargeOffsetSetting!=0);
 		oilPressAlertThreshold=(uint8_t)readFromFlash(37); // @Shadin
+		if(QV_exhaust_flap_function_enabled==1) exhaustValvesOpenRequested=(uint8_t)readFromFlash(38); // @Shadin: applied as soon as the engine runs
 		if(elm327FunctionEnabled && snifferFunctionEnabled==0) elm327Start();
 		//arise trigger to notify enabled functions to slave boards with dedicated messages,after some seconds
 		allProcessorsWakeupTime=currentTime;
@@ -818,6 +820,35 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
 		}
 	}
 
+	/* @Shadin: EXHAUST VALVES MEMORY. The position chosen by the user (menu or double click, function value 1) is saved,
+	 * so it also survives a power loss of the board. It is written only when the car is steady, at least 2 seconds after the
+	 * last change, and never from the Features setup menu (Save&Exit would be anticipated). With value 2 (DR) the valves
+	 * follow the drive style, nothing is saved. At most two attempts for each change, to avoid wearing the flash. */
+	#define EXHAUST_VALVES_SAVE_DELAY_MS 2000u
+	static void exhaustValvesMemoryService(void){
+		static uint8_t candidate, attempts;
+		static uint32_t since;
+		if(QV_exhaust_flap_function_enabled!=1 || snifferInUse || elm327InUse) return;
+		if(exhaustValvesOpenRequested==(uint8_t)readFromFlash(38)){ //already saved
+			candidate=exhaustValvesOpenRequested;
+			attempts=0;
+			return;
+		}
+		if(candidate!=exhaustValvesOpenRequested){ //just changed
+			candidate=exhaustValvesOpenRequested;
+			attempts=0;
+			since=currentTime;
+		}
+		if(baccableDashboardMenuVisible && dashboard_menu_indent_level==1 && main_dashboardPageIndex==MENU_MAIN_SETUP) return;
+		if(attempts>=2 || carSteadyCounter<100 || currentTime-since<EXHAUST_VALVES_SAVE_DELAY_MS) return;
+		#ifndef DISABLE_LOW_CONSUME
+			if(lowConsumeIsActive) return;
+		#endif
+		attempts++;
+		since=currentTime;
+		(void)saveOnflash();
+	}
+
 	__weak void ibsChargerProcess(void) {
 		// @Shadin: default implementation, nothing to do.
 	}
@@ -827,6 +858,7 @@ uint8_t config_store_save(const uint16_t *values, uint8_t count) {
 		// Passive RAM logging only; never sends CAN or writes flash.
 		stageg_ign_diag_check_timeouts(currentTime);
 		parameterMemoryService(); /* @Shadin: Deferred Flash work in the main loop. */
+		exhaustValvesMemoryService(); // @Shadin
 		// @Shadin: Stage G: persistent restore, power-on armed on USB-powered Canable.
 		dna_stageg_set_enabled(dnaMemoryFunctionEnabled);
 		uint8_t stageg_target=0xFF;
@@ -2246,13 +2278,10 @@ if (baccableDashboardMenuVisible &&
 				break;
 			case 29: dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[reverseMuteFunctionEnabled]; break;
 			case 30: dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[dnaMemoryFunctionEnabled]; break;
-			case 31: { // @Shadin: Full charge: Off/5/10/15 cycle, moved up between DNA memory and Sniffer
-				const char *fcTxt = (fullChargeOffsetSetting==5)  ? "5  " :
-									(fullChargeOffsetSetting==10) ? "10 " :
-									(fullChargeOffsetSetting==15) ? "15 " : "Off";
-				dashboard_setup_menu_array[setup_dashboardPageIndex][13]=fcTxt[0];
-				dashboard_setup_menu_array[setup_dashboardPageIndex][14]=fcTxt[1];
-				dashboard_setup_menu_array[setup_dashboardPageIndex][15]=fcTxt[2];
+			case 31: { // @Shadin: Full charge: Off/Low/High, between DNA memory and Oil alert
+				const char *fcTxt = (fullChargeOffsetSetting==0) ? "Off " :
+									(fullChargeOffsetSetting==2) ? "High" : "Low ";
+				memcpy(&dashboard_setup_menu_array[setup_dashboardPageIndex][13], fcTxt, 4);
 				break;
 			}
 			case 32: { // @Shadin: Oil alert: Off/1.0bar/1.5bar/2.0bar
@@ -2907,8 +2936,9 @@ if (baccableDashboardMenuVisible &&
 		  dnaMemoryFunctionEnabled, // @Shadin: parameter 33 (zero-based array index 32)
 		  reverseMuteFunctionEnabled, // @Shadin: parameter 34, Boolean 0=OFF / 1=ON
 		  fullChargeFunctionEnabled, // @Shadin: parameter 35, Full Charge
-		  fullChargeOffsetSetting, // @Shadin: parameter 36, Full Charge offset setting: 0=Off, else 5/10/15
+		  fullChargeOffsetSetting, // @Shadin: parameter 36, Full Charge setting: 0=Off, 2=High, else Low
 		  oilPressAlertThreshold, // @Shadin: parameter 37, Oil alert: 0=Off, else 10/15/20 tenths of bar
+		  (QV_exhaust_flap_function_enabled==1 && exhaustValvesOpenRequested) ? 1u : 0u, // @Shadin: parameter 38, exhaust valves left open by the user
 		};
         return config_store_save(params, CFG_TOTAL);
     }
@@ -3395,13 +3425,16 @@ if (baccableDashboardMenuVisible &&
 			case 35: // @Shadin: Full Charge; erased value = Off
 				if(tmpParam>1) return 0;
 				break;
-			case 36: // @Shadin: Full Charge offset setting: 0=Off, else 5/10/15; erased or invalid value = Off
-				if(tmpParam!=0 && tmpParam!=5 && tmpParam!=10 && tmpParam!=15){
+			case 36: // @Shadin: Full Charge setting: 0=Off, 2=High, 5..18=Low; erased or invalid value = Off
+				if(tmpParam!=0 && tmpParam!=2 && (tmpParam<5 || tmpParam>18)){
 					return 0;
 				}
 				break;
 			case 37: // @Shadin: Oil alert threshold; erased or invalid value = Off
 				if(tmpParam!=0 && tmpParam!=10 && tmpParam!=15 && tmpParam!=20) return 0;
+				break;
+			case 38: // @Shadin: exhaust valves left open by the user; erased or invalid value = closed
+				if(tmpParam>1) return 0;
 				break;
 			default:
 				return 0;

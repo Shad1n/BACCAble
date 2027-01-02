@@ -204,7 +204,7 @@
 		extern uint8_t _4wdLastDNAmode; //last drive style seen by fourWdOnDNAmode(), 0xFF=none yet
 		extern uint8_t _4wdDisableRequested; //1=D->R seen with the car moving: 4wd is disabled as soon as the car is steady
 		extern uint8_t fullChargeFunctionEnabled; // @Shadin
-		extern uint8_t fullChargeOffsetSetting; // @Shadin: 0=Off, else 5/10/15
+		extern uint8_t fullChargeOffsetSetting; // @Shadin: 0=Off, 2=High, else Low
 		extern uint8_t batteryStateOfChargeBCM;   // @Shadin
 		extern uint8_t last_424_raw_data[8];      // @Shadin
 		extern volatile uint8_t new_424_flag;     // @Shadin

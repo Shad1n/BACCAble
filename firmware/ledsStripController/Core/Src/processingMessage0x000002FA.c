@@ -933,11 +933,8 @@ case 1: //{'[',' ',']','S','t','a','r','t','&','S','t','o','p'},
                                             addToUARTSendQueue(tmpArrReverse, 2);
                                             break;
 										case 30: dnaMemoryFunctionEnabled=!dnaMemoryFunctionEnabled; break;
-										case 31: // @Shadin: Full charge: Off -> 5 -> 10 -> 15 -> Off, moved up between DNA memory and Sniffer
-											if(fullChargeOffsetSetting==0) fullChargeOffsetSetting=5;
-											else if(fullChargeOffsetSetting==5) fullChargeOffsetSetting=10;
-											else if(fullChargeOffsetSetting==10) fullChargeOffsetSetting=15;
-											else fullChargeOffsetSetting=0;
+										case 31: // @Shadin: Full charge: Off -> Low -> High -> Off (Low is stored as 10, High as 2)
+											fullChargeOffsetSetting=(fullChargeOffsetSetting==0) ? 10 : (fullChargeOffsetSetting==2) ? 0 : 2;
 											fullChargeFunctionEnabled=(fullChargeOffsetSetting!=0);
 											break;
 										case 32: // @Shadin: Oil alert: Off -> 1.0 -> 1.5 -> 2.0 bar -> Off
@@ -1074,7 +1071,7 @@ case 1: //{'[',' ',']','S','t','a','r','t','&','S','t','o','p'},
 		#ifndef PERMANENTLY_DISABLE_IMMO
 			if(cruiseControlDisabled && ACC_Disabled ){ //if we are allowed to use the buttons of the cruise control
 				if (currentRpmSpeed>400){ //if motor is on
-					if((currentGear==0) || ((currentGear==0x0F) && (carSteadyCounter==200))){ //neutral, or unavailable gear with vehicle stationary for >=2 s (MIL case)
+					if((currentGear==0) || ((currentGear==0xF0) && (carSteadyCounter==200))){ //neutral, or unavailable gear with vehicle stationary for >=2 s (MIL case). @Shadin: Gaucho's fix compares with 0x0F, but here C1 keeps the gear in the high nibble (0x2EF byte 0 & 0xF0)
 						if((rx_msg_data[0]==0x08) && ((wheelPressedButtonID==0x10) || (wheelPressedButtonID==0x08))){ //user is pressing CC soft speed up button and it was previously released (or pressed by baccable menu up here)
 							lastPressedSpeedUpWheelButtonDuration++;
 							if(lastPressedSpeedUpWheelButtonDuration>422){ 	// @netzmark: originally it was 1267 (around 30s), I do it faster around 10s.

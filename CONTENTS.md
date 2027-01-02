@@ -1,11 +1,11 @@
 # BACCAble – Contents and Development History
 
-**Current development version:** v3.12.2.3
+**Current development version:** v3.12.2.4
 **Current verified release:** v3.10.7.0 VEHICLE VERIFIED (2026-12-22; tested scope)
 **Previous verified reference:** v3.9.5.0 VERIFIED (Menu Restructure)
 **Upstream:** [Gaucho BACCAble](https://github.com/gaucho1978/BACCAble) and [Netzmark BACCAble](https://github.com/netzmark/BACCAble)  
 **Custom modifications:** `@Shadin` (own changes only; upstream attribution retained)  
-**Last updated:** 2026-12-31
+**Last updated:** 2027-01-02
 
 ## Project overview
 
@@ -30,7 +30,7 @@ The following are historical decisions, not a complete inventory of either upstr
 ### Diagnostics and USB files
 
 - **Read faults** and **Clear faults** support ECM, BCM and ABS, including multiple DTCs and status information.
-- Manual Read/Clear actions are written to `DTC_LOG.TXT` using `1.`, `2.`, ... event numbering, with a blank line between entries and no timestamps or `END` markers.
+- Manual Read/Clear actions are written to `DTC_LOG.TXT` using `1.`, `2.`, ... event numbering, with the car's date and time below the header and a blank line between entries.
 - **Clear DTC logs** requires long OK; `VERSION.TXT` is retained.
 - On C2/BH, an erased FAT12 volume is initialized at startup. Existing compatible volumes are preserved; unknown or damaged volumes are not automatically formatted. TXT writes require verified reserved-cluster protection. C1 does not use USB mass storage.
 
@@ -205,6 +205,12 @@ Front Park Mute has been simplified by restoring the current upstream-style impl
 - **Setup menus** (`@Shadin`): no leftover characters after Save&Exit in Parameters setup and after short Pedal Power values.
 - **Front Park Mute** (Gaucho, adapted by `@Shadin`): the brake state is sent to C2 again when the function is switched and after a wake-up, and is retried if the UART queue is busy.
 - `LAUNCH_ASSIST_THRESHOLD` in `user_config.h` is now used as the default value; outdated comments, repeated includes and unused items were cleaned up.
+
+### v3.12.2.4 – Date and time in the DTC log
+
+- **Date and time in the DTC log** (`@Shadin`): each Read/Clear entry in `DTC_LOG.TXT` shows when it was started, taken from the car's clock (`0x73A` on C1), or `no clock` if it is not received. This is not the time the fault occurred. C1 and BH must be updated together.
+- **Immobilizer switch with the engine warning light on** (Gaucho, corrected by `@Shadin`): the wheel button sequence now also works when the car reports no valid gear, with the engine running and the car stationary for 2 s.
+- **Exhaust valve position memory** (`@Shadin`): with the function set to on (not DR), the chosen open or closed position is saved and applied again after a restart or power loss, once the engine runs. It is written only while the car is stationary.
 
 ## Files in this archive
 

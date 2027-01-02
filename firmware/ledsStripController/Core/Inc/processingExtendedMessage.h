@@ -21,6 +21,7 @@ uint8_t stageC1cDtcIsEcmIndex(uint8_t index);
 uint16_t stageC1dDtcTotal(void);
 void stageC2AbsUpdate(void);
 /* @Shadin: Snapshot of completed manual diagnostic requests, sent to BH. */
+void dtcLogClockReceived(const uint8_t *data, uint8_t dlc); /* 0x73A */
 void dtcLogManualReadBegin(void);
 void dtcLogManualReadLeave(void);
 void dtcLogManualClearBegin(void);

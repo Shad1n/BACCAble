@@ -844,6 +844,9 @@ void processingStandardMessage(){
 			//Hex values are used as characters in example 0x21 0x02 0x26 0x01 0x20 0x 25 represents
 			//the date h21 minutes 02 day 26 month 01 year 2025.
 			//last two bytes of the message are 00 00.
+			#if defined(C1baccable)
+				dtcLogClockReceived(rx_msg_data,rx_msg_header.DLC); // @Shadin: date and time for the DTC log
+			#endif
 			break;
 		case 0x0000073C:
 			//73C[7] @netzmark description:

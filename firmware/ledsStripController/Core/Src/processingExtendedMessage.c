@@ -214,6 +214,7 @@ uint16_t stageC2DtcTotal(void) {
 /* @Shadin: ECU is derived from per-ECU counts, avoiding a duplicate ECU byte per DTC. */
 typedef struct {
     uint8_t kind, id, count[3], status[3], n;
+    uint8_t time[5]; /* @Shadin: BCD hour, minute, day, month, year; all zero = no clock */
     uint8_t code[DTC_LOG_EVENT_MAX][3]; /* @Shadin: preserve all 24 DTC bits */
 } DtcLogEvent;
 static DtcLogEvent dtcLogEvents[DTC_LOG_EVENT_DEPTH];
@@ -228,7 +229,29 @@ static uint32_t dtcLogClearRequestTime;
 static uint8_t dtcLogOverlayState;
 static uint32_t dtcLogOverlayTime;
 
-void dtcLogManualReadBegin(void) { dtcLogReadStarted=1u; }
+/* @Shadin: Car clock from 0x73A (about 1/s): BCD HH MM DD MM YYYY, no seconds. */
+#define DTC_LOG_CLOCK_MAX_AGE_MS 10000u
+static uint8_t dtcLogClock[5], dtcLogReadTime[5];
+static uint32_t dtcLogClockRxTime;
+static uint8_t dtcLogBcdInRange(uint8_t v, uint8_t min, uint8_t max) {
+    return (uint8_t)((v&15u)<=9u && v>=min && v<=max); /* BCD keeps numeric order */
+}
+void dtcLogClockReceived(const uint8_t *data, uint8_t dlc) {
+    if(dlc<6u || !dtcLogBcdInRange(data[0],0u,0x23u) || !dtcLogBcdInRange(data[1],0u,0x59u) ||
+       !dtcLogBcdInRange(data[2],1u,0x31u) || !dtcLogBcdInRange(data[3],1u,0x12u) ||
+       data[4]!=0x20u || !dtcLogBcdInRange(data[5],0u,0x99u)) return;
+    memcpy(dtcLogClock,data,4u);
+    dtcLogClock[4]=data[5];
+    dtcLogClockRxTime=currentTime;
+}
+/* @Shadin: A missing or stale clock is logged as unknown, never as an old time. */
+static void dtcLogClockCopy(uint8_t *out) {
+    if(dtcLogClock[3]!=0u && (uint32_t)(currentTime-dtcLogClockRxTime)<=DTC_LOG_CLOCK_MAX_AGE_MS)
+        memcpy(out,dtcLogClock,sizeof(dtcLogClock));
+    else memset(out,0,sizeof(dtcLogClock));
+}
+
+void dtcLogManualReadBegin(void) { dtcLogReadStarted=1u; dtcLogClockCopy(dtcLogReadTime); }
 /* @Shadin: The user left the page while BCM/ECM were still being read. That read never
  * completes, so drop it: otherwise it would block Clear DTC logs. An ABS read still completes. */
 void dtcLogManualReadLeave(void) { if(faultsStateMachine<3) dtcLogReadStarted=0u; }
@@ -244,7 +267,8 @@ static DtcLogEvent *dtcLogAddEvent(uint8_t kind) {
 }
 void dtcLogManualClearBegin(void) {
     /* Requested means only user action occurred; ECU success is unverified. */
-    (void)dtcLogAddEvent('C');
+    DtcLogEvent *event=dtcLogAddEvent('C');
+    if(event)dtcLogClockCopy(event->time);
 }
 void dtcLogOnAckIsr(const uint8_t *frame) {
     uint8_t check=0x5Au;
@@ -288,6 +312,7 @@ static void dtcLogFinishRead(void) {
     dtcLogReadStarted=0u;
     DtcLogEvent *e=dtcLogAddEvent('R');
     if(!e)return;
+    memcpy(e->time,dtcLogReadTime,sizeof(e->time)); /* @Shadin: when the read was started */
     for(uint8_t i=0u;i<3u;++i) {
         e->status[i]=(uint8_t)c1cStatus[i];
         e->count[i]=stageC1cStatusDtcCount(i);
@@ -357,7 +382,7 @@ void dtcLogService(void) {
         frame[4]=(record<e->count[0])?0u:
                  (record<(uint8_t)(e->count[0]+e->count[1]))?1u:2u;
         memcpy(&frame[5],code,3u);
-    } else {frame[4]=0xEEu;frame[5]=e->n;}
+    } else {frame[4]=0xEEu;frame[5]=e->n;memcpy(&frame[6],e->time,sizeof(e->time));}
     /* @Shadin: checksum covers raw DTC bytes (which may contain 0x00). */
     uint8_t check=0x5Au;
     for(uint8_t i=0u;i<11u;++i)check^=frame[i];
@@ -371,6 +396,7 @@ void dtcLogService(void) {
 #else
 /* Unsupported configurations have no manual C1 diagnostic journal producer. */
 #if defined(C1baccable)
+void dtcLogClockReceived(const uint8_t *data, uint8_t dlc) { (void)data; (void)dlc; }
 void dtcLogManualReadBegin(void) { }
 void dtcLogManualReadLeave(void) { }
 void dtcLogManualClearBegin(void) { }
