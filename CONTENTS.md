@@ -1,6 +1,6 @@
 # BACCAble – Contents and Development History
 
-**Current development version:** v3.12.2.4
+**Current development version:** v3.12.3.0
 **Current verified release:** v3.10.7.0 VEHICLE VERIFIED (2026-12-22; tested scope)
 **Previous verified reference:** v3.9.5.0 VERIFIED (Menu Restructure)
 **Upstream:** [Gaucho BACCAble](https://github.com/gaucho1978/BACCAble) and [Netzmark BACCAble](https://github.com/netzmark/BACCAble)  
@@ -211,6 +211,10 @@ Front Park Mute has been simplified by restoring the current upstream-style impl
 - **Date and time in the DTC log** (`@Shadin`): each Read/Clear entry in `DTC_LOG.TXT` shows when it was started, taken from the car's clock (`0x73A` on C1), or `no clock` if it is not received. This is not the time the fault occurred. C1 and BH must be updated together.
 - **Immobilizer switch with the engine warning light on** (Gaucho, corrected by `@Shadin`): the wheel button sequence now also works when the car reports no valid gear, with the engine running and the car stationary for 2 s.
 - **Exhaust valve position memory** (`@Shadin`): with the function set to on (not DR), the chosen open or closed position is saved and applied again after a restart or power loss, once the engine runs. It is written only while the car is stationary.
+
+### v3.12.3.0 – Gaucho V.3.12.3 integration
+
+- **Oil alert** (Gaucho `4e5da77`): the alert now needs eight consecutive low readings (about 4 s) instead of four (about 2 s), so a short pressure drop does not trigger it.
 
 ## Files in this archive
 
